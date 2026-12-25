@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "vulnerability_lookup": {
+      "serverUrl": "http://127.0.0.1:8001/mcp",
+      "disabled": true
+    },
+    "defectdojo_bridge": {
+      "serverUrl": "http://127.0.0.1:8080/mcp",
+      "disabled": true
+    },
+    "sqlite_portal": {
+      "command": "npx",
+      "args": ["-y", "mcp-sqlite-placeholder", "./data/portal_seguridad.db"],
+      "disabled": true
+    }
+  }
+}

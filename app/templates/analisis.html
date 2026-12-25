@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block titulo %}Análisis propios · Portal Abierto de Ciberseguridad{% endblock %}
+{% block contenido %}
+<h1>Análisis propios</h1>
+<p class="aviso aviso--importante"><strong>Solo activos propios o con autorización escrita.</strong>
+  El portal no ejecuta escaneos: importá reportes generados por tu equipo. Nunca se guarda el valor de secretos detectados.</p>
+<p class="meta"><a href="/admin">← Área editorial</a> · <a href="/api/analisis/hallazgos">Exportar JSON</a> · <a href="/api/analisis/export-defectdojo">Exportar para DefectDojo (Generic Findings)</a></p>
+
+<div class="dos-columnas">
+<section class="panel">
+  <h2>1. Registrar activo autorizado</h2>
+  <form class="formulario" method="post" action="/analisis/activos">
+    <label class="ancho">Nombre <input name="nombre" required maxlength="200" placeholder="github.com/mi-org/mi-repo o mi-dominio.com"></label>
+    <label>Tipo
+      <select name="tipo"><option value="repositorio">Repositorio</option><option value="dominio">Dominio</option>
+        <option value="contenedor">Contenedor</option><option value="aplicacion">Aplicación</option><option value="otro">Otro</option></select>
+    </label>
+    <label>Autorizado por <input name="autorizado_por" required minlength="2" maxlength="200"></label>
+    <label class="ancho">Referencia de autorización <input name="autorizacion_ref" required minlength="3" maxlength="500" placeholder="Ej. contrato, ticket o correo del titular"></label>
+    <label class="check ancho"><input type="checkbox" name="confirmo_autorizacion" value="true" required>
+      Confirmo que el activo es propio o que cuento con autorización escrita para analizarlo.</label>
+    <button class="boton" type="submit">Registrar activo</button>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>2. Importar reporte</h2>
+  {% if activos %}
+  <form class="formulario" method="post" action="/analisis/importar" enctype="multipart/form-data">
+    <label>Activo
+      <select name="activo_id" required>{% for a in activos %}<option value="{{ a.id }}" {% if a.id == activo_sel %}selected{% endif %}>{{ a.nombre }}</option>{% endfor %}</select>
+    </label>
+    <label>Herramienta
+      <select name="herramienta" required>{% for h in HERRAMIENTAS %}<option value="{{ h }}">{{ h }}</option>{% endfor %}</select>
+    </label>
+    <label class="ancho">Archivo JSON / JSONL <input type="file" name="archivo" required accept=".json,.jsonl,application/json"></label>
+    <button class="boton" type="submit">Importar</button>
+  </form>
+  <details class="seccion__ayuda"><summary>¿Cómo genero los reportes?</summary>
+    <pre><code>osv-scanner scan source -r --format json . &gt; osv.json
+gitleaks detect --source . --report-format json --report-path gitleaks.json
+trivy fs --format json -o trivy.json .
+trufflehog filesystem . --json &gt; trufflehog.jsonl
+semgrep scan --config auto --json -o semgrep.json .
+nuclei -u https://mi-dominio-autorizado -severity high,critical -jsonl -o nuclei.jsonl</code></pre>
+  </details>
+  {% else %}<p class="vacio">Registrá primero un activo autorizado.</p>{% endif %}
+</section>
+</div>
+
+<section class="panel">
+  <h2>Activos</h2>
+  <table class="tabla">
+    <thead><tr><th>Activo</th><th>Tipo</th><th>Autorización</th><th>Abiertos</th><th>Total</th></tr></thead>
+    <tbody>
+    {% for a in activos %}
+      <tr><td><a href="/analisis?activo={{ a.id }}">{{ a.nombre }}</a></td><td>{{ a.tipo }}</td>
+        <td>{{ a.autorizado_por }} — {{ a.autorizacion_ref }}</td><td>{{ a.abiertos or 0 }}</td><td>{{ a.total }}</td></tr>
+    {% else %}<tr><td colspan="5">Sin activos registrados.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="panel">
+  <h2>Hallazgos</h2>
+  <form class="filtros" method="get" action="/analisis">
+    <label>Activo <select name="activo"><option value="">Todos</option>{% for a in activos %}<option value="{{ a.id }}" {% if a.id == activo_sel %}selected{% endif %}>{{ a.nombre }}</option>{% endfor %}</select></label>
+    <label>Estado <select name="estado"><option value="">Todos</option>{% for s in ESTADOS_HALLAZGO %}<option value="{{ s }}" {% if s == estado_sel %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
+    <button class="boton" type="submit">Filtrar</button>
+  </form>
+  <table class="tabla">
+    <thead><tr><th>Severidad</th><th>Activo</th><th>Herramienta</th><th>CVE / regla</th><th>Evidencia</th><th>Remediación</th><th>Visto</th><th>Estado</th></tr></thead>
+    <tbody>
+    {% for h in hallazgos %}
+      <tr>
+        <td><span class="sev sev--{{ h.severidad|lower }}">{{ h.severidad }}</span></td>
+        <td>{{ h.activo }}</td><td>{{ h.herramienta }}</td><td class="mono">{{ h.cve_o_regla }}</td>
+        <td>{{ h.evidencia_resumida }}</td><td>{{ h.remediacion }}</td>
+        <td>{{ h.veces_visto }}× · {{ h.ultima_vez|fecha }}</td>
+        <td><form class="en-linea" method="post" action="/analisis/hallazgos/{{ h.id }}/estado">
+          <input type="hidden" name="volver" value="/analisis{% if activo_sel %}?activo={{ activo_sel }}{% endif %}">
+          <select name="estado" aria-label="Estado">{% for s in ESTADOS_HALLAZGO %}<option value="{{ s }}" {% if s == h.estado %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+          <button class="boton boton--secundario" type="submit">Guardar</button></form></td>
+      </tr>
+    {% else %}<tr><td colspan="8">Sin hallazgos.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

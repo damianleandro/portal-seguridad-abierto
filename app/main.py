@@ -1,0 +1,587 @@
+"""Aplicación FastAPI del Portal Abierto de Ciberseguridad (Autoauditoría · Análisis · Concientización)."""
+from __future__ import annotations
+
+import json
+import logging
+import re
+import secrets
+import sqlite3
+from contextlib import asynccontextmanager
+from datetime import date, datetime, timedelta, timezone
+from typing import Iterator
+from urllib.parse import quote, urlparse
+from xml.sax.saxutils import escape
+
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel, Field
+
+from . import analisis, autoauditoria, config, db
+from .clasificacion import CATEGORIAS, CATEGORIAS_POR_CLAVE, ETIQUETAS_NIVEL, NIVELES, calcular_nivel
+from .ecosistema import ECOSISTEMA
+from .fichas import url_segura
+from .ingesta import actualizar_feeds, ahora_iso
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+APP_DIR = config.BASE_DIR / "app"
+POR_PAGINA = 25
+CVE_RE = re.compile(r"^CVE-\d{4}-\d{4,}$")
+PAISES_HISPANO = ("ES", "AR", "MX", "CO", "CL", "PE", "UY", "EC", "VE", "CR", "PA", "DO", "GT", "PY", "BO")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    db.inicializar()
+    yield
+
+
+app = FastAPI(title="Portal Abierto de Ciberseguridad", version="0.2.0",
+              docs_url="/api/docs", redoc_url=None, lifespan=lifespan)
+app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
+templates = Jinja2Templates(directory=APP_DIR / "templates")
+seguridad_basica = HTTPBasic(auto_error=False)
+
+ESTADOS_VERIFICACION = {
+    "explotacion_confirmada": "Explotación activa confirmada",
+    "brecha_confirmada": "Brecha confirmada",
+    "vulnerabilidad_parcheada": "Vulnerabilidad parcheada",
+    "en_investigacion": "Reporte en investigación",
+}
+
+ORIGENES_ETIQUETA = {
+    "kev": "CISA KEV",
+    "euvd": "ENISA EUVD",
+    "hibp": "Brecha HIBP",
+    "manual": "Editorial",
+}
+
+
+# ------------------------------------------------------------------ utilidades de plantilla
+def _fecha(valor: str | None) -> str:
+    if not valor:
+        return "—"
+    try:
+        if "T" in valor:
+            dt = datetime.fromisoformat(valor)
+            return dt.astimezone(timezone.utc).strftime("%d/%m/%Y %H:%M UTC")
+        return date.fromisoformat(valor).strftime("%d/%m/%Y")
+    except ValueError:
+        return valor
+
+
+def _porcentaje(valor: float | None) -> str:
+    return "—" if valor is None else f"{valor * 100:.1f} %"
+
+
+templates.env.filters["fecha"] = _fecha
+templates.env.filters["porcentaje"] = _porcentaje
+templates.env.globals.update(
+    ETIQUETAS_NIVEL=ETIQUETAS_NIVEL, CATEGORIAS=CATEGORIAS, CATEGORIAS_POR_CLAVE=CATEGORIAS_POR_CLAVE,
+    NIVELES=NIVELES, ESTADOS_VERIFICACION=ESTADOS_VERIFICACION, ORIGENES_ETIQUETA=ORIGENES_ETIQUETA,
+    HERRAMIENTAS=analisis.HERRAMIENTAS, ESTADOS_HALLAZGO=analisis.ESTADOS, EPSS_UMBRAL=config.EPSS_UMBRAL_ALTO,
+)
+
+
+def evento_a_dict(fila: sqlite3.Row) -> dict:
+    d = dict(fila)
+    for campo in ("referencias", "te_afecta", "que_hacer"):
+        try:
+            d[campo] = json.loads(d.get(campo) or "[]")
+        except json.JSONDecodeError:
+            d[campo] = []
+    d["etiqueta"] = ETIQUETAS_NIVEL[d["nivel"]]
+    d["categoria_nombre"] = CATEGORIAS_POR_CLAVE.get(d["categoria"], CATEGORIAS_POR_CLAVE["otro"]).nombre
+    d["estado_nombre"] = ESTADOS_VERIFICACION.get(d["estado_verificacion"], d["estado_verificacion"])
+    d["origen_nombre"] = ORIGENES_ETIQUETA.get(d["origen"], d["origen"])
+    return d
+
+
+# ------------------------------------------------------------------ dependencias
+def get_conn() -> Iterator[sqlite3.Connection]:
+    with db.sesion() as conn:
+        yield conn
+
+
+def requiere_admin(credenciales: HTTPBasicCredentials | None = Depends(seguridad_basica)) -> str:
+    if not config.ADMIN_PASSWORD:
+        raise HTTPException(503, "Área privada deshabilitada: definí PORTAL_ADMIN_PASSWORD en el entorno.")
+    ok = credenciales is not None and secrets.compare_digest(
+        credenciales.username.encode(), config.ADMIN_USER.encode()
+    ) and secrets.compare_digest(credenciales.password.encode(), config.ADMIN_PASSWORD.encode())
+    if not ok:
+        raise HTTPException(401, "Credenciales requeridas", headers={"WWW-Authenticate": 'Basic realm="portal"'})
+    return credenciales.username
+
+
+def verificar_origen(request: Request) -> None:
+    """Protección CSRF: los POST del área privada deben originarse en este mismo sitio."""
+    origen = request.headers.get("origin") or request.headers.get("referer")
+    host = request.headers.get("host")
+    if not origen or urlparse(origen).netloc != host:
+        raise HTTPException(403, "Origen de la solicitud no válido.")
+
+
+def redirigir(url: str, msg: str | None = None) -> RedirectResponse:
+    if msg:
+        url += ("&" if "?" in url else "?") + "msg=" + quote(msg)
+    return RedirectResponse(url, status_code=303)
+
+
+@app.middleware("http")
+async def cabeceras_seguridad(request: Request, call_next):
+    resp = await call_next(request)
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    resp.headers.setdefault("X-Frame-Options", "DENY")
+    if not request.url.path.startswith("/api/docs"):
+        resp.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
+            "frame-ancestors 'none'; form-action 'self'; base-uri 'self'",
+        )
+    return resp
+
+
+# ------------------------------------------------------------------ consultas
+def ultima_ingesta(conn: sqlite3.Connection) -> sqlite3.Row | None:
+    return conn.execute("SELECT * FROM ingestas WHERE ok=1 ORDER BY id DESC LIMIT 1").fetchone()
+
+
+def buscar_eventos(conn: sqlite3.Connection, *, q: str = "", nivel: str = "", categoria: str = "",
+                   origen: str = "", pagina: int = 1, por_pagina: int = POR_PAGINA, solo_publicados: bool = True):
+    where, params = [], []
+    if solo_publicados:
+        where.append("publicado = 1")
+    if nivel in NIVELES:
+        where.append("nivel = ?")
+        params.append(nivel)
+    if categoria in CATEGORIAS_POR_CLAVE:
+        where.append("categoria = ?")
+        params.append(categoria)
+    if origen in ORIGENES_ETIQUETA:
+        where.append("origen = ?")
+        params.append(origen)
+    if q:
+        where.append("(cve LIKE ? OR titulo LIKE ? OR proveedor LIKE ? OR producto LIKE ? OR tecnologias_afectadas LIKE ?)")
+        params += [f"%{q}%"] * 5
+    clausula = ("WHERE " + " AND ".join(where)) if where else ""
+    total = conn.execute(f"SELECT COUNT(*) FROM eventos {clausula}", params).fetchone()[0]
+    filas = conn.execute(
+        f"""SELECT * FROM eventos {clausula}
+            ORDER BY CASE nivel WHEN 'ACTUAR_HOY' THEN 0 WHEN 'ACTUALIZAR_PRONTO' THEN 1 ELSE 2 END,
+                     fecha_deteccion DESC, id_evento DESC
+            LIMIT ? OFFSET ?""",
+        params + [por_pagina, (pagina - 1) * por_pagina],
+    ).fetchall()
+    return total, [evento_a_dict(f) for f in filas]
+
+
+# ------------------------------------------------------------------ páginas públicas
+@app.get("/", response_class=HTMLResponse)
+def portada(request: Request, conn: sqlite3.Connection = Depends(get_conn)):
+    desde = (date.today() - timedelta(days=config.DIAS_RECIENTE)).isoformat()
+    recientes = lambda nivel, n: [evento_a_dict(f) for f in conn.execute(  # noqa: E731
+        "SELECT * FROM eventos WHERE publicado=1 AND nivel=? AND fecha_deteccion >= ? "
+        "ORDER BY fecha_deteccion DESC LIMIT ?", (nivel, desde, n)).fetchall()]
+    conteos = {n: 0 for n in NIVELES}
+    for fila in conn.execute(
+        "SELECT nivel, COUNT(*) c FROM eventos WHERE publicado=1 AND fecha_deteccion >= ? GROUP BY nivel", (desde,)
+    ):
+        conteos[fila["nivel"]] = fila["c"]
+    total = conn.execute("SELECT COUNT(*) FROM eventos WHERE publicado=1").fetchone()[0]
+    total_deepweb = conn.execute("SELECT COUNT(*) FROM brechas_deepweb").fetchone()[0]
+    return templates.TemplateResponse(request, "index.html", {
+        "hoy": recientes("ACTUAR_HOY", 6), "pronto": recientes("ACTUALIZAR_PRONTO", 6),
+        "informativo": recientes("INFORMATIVO", 4), "conteos": conteos, "total": total,
+        "total_deepweb": total_deepweb, "dias": config.DIAS_RECIENTE, "ingesta": ultima_ingesta(conn),
+    })
+
+
+@app.get("/alertas", response_class=HTMLResponse)
+def listado(request: Request, q: str = Query("", max_length=100), nivel: str = "", categoria: str = "",
+            origen: str = "", pagina: int = Query(1, ge=1, le=10_000), conn: sqlite3.Connection = Depends(get_conn)):
+    total, eventos = buscar_eventos(conn, q=q.strip(), nivel=nivel, categoria=categoria, origen=origen, pagina=pagina)
+    paginas = max(1, -(-total // POR_PAGINA))
+    return templates.TemplateResponse(request, "alertas.html", {
+        "eventos": eventos, "total": total, "pagina": pagina, "paginas": paginas,
+        "q": q, "nivel": nivel, "categoria": categoria, "origen": origen,
+    })
+
+
+@app.get("/alertas/{id_evento}", response_class=HTMLResponse)
+def detalle(request: Request, id_evento: str, conn: sqlite3.Connection = Depends(get_conn)):
+    fila = conn.execute("SELECT * FROM eventos WHERE id_evento=? AND publicado=1", (id_evento,)).fetchone()
+    if not fila:
+        raise HTTPException(404, "Alerta no encontrada")
+    return templates.TemplateResponse(request, "alerta.html", {"e": evento_a_dict(fila)})
+
+
+@app.get("/deepweb", response_class=HTMLResponse)
+def monitor_deepweb(request: Request, q: str = Query("", max_length=100), pais: str = "", grupo: str = "",
+                    conn: sqlite3.Connection = Depends(get_conn)):
+    where, params = [], []
+    if q.strip():
+        where.append("(victima LIKE ? OR COALESCE(dominio,'') LIKE ? OR COALESCE(sector,'') LIKE ? OR grupo LIKE ?)")
+        params += [f"%{q.strip()}%"] * 4
+    if pais == "HISPANO":
+        placeholders = ",".join("?" * len(PAISES_HISPANO))
+        where.append(f"pais IN ({placeholders})")
+        params.extend(PAISES_HISPANO)
+    elif pais:
+        where.append("pais = ?")
+        params.append(pais.upper())
+    if grupo:
+        where.append("grupo = ?")
+        params.append(grupo)
+    clausula = ("WHERE " + " AND ".join(where)) if where else ""
+    registros = conn.execute(
+        f"SELECT * FROM brechas_deepweb {clausula} ORDER BY fecha_deteccion DESC LIMIT 120", params
+    ).fetchall()
+    grupos = conn.execute(
+        "SELECT grupo, COUNT(*) c FROM brechas_deepweb GROUP BY grupo ORDER BY c DESC LIMIT 12"
+    ).fetchall()
+    brechas_hibp = [evento_a_dict(f) for f in conn.execute(
+        "SELECT * FROM eventos WHERE publicado=1 AND origen='hibp' ORDER BY fecha_deteccion DESC LIMIT 12"
+    ).fetchall()]
+    return templates.TemplateResponse(request, "deepweb.html", {
+        "registros": registros, "grupos": grupos, "brechas_hibp": brechas_hibp,
+        "q": q, "pais": pais, "grupo": grupo,
+    })
+
+
+@app.get("/autoauditoria", response_class=HTMLResponse)
+def pagina_autoauditoria(request: Request):
+    return templates.TemplateResponse(request, "autoauditoria.html", {})
+
+
+@app.get("/concientizacion", response_class=HTMLResponse)
+def pagina_concientizacion(request: Request):
+    return templates.TemplateResponse(request, "concientizacion.html", {})
+
+
+@app.get("/resumen-semanal", response_class=HTMLResponse)
+def resumen_semanal(request: Request, conn: sqlite3.Connection = Depends(get_conn)):
+    desde = (date.today() - timedelta(days=7)).isoformat()
+    criticas = [evento_a_dict(f) for f in conn.execute(
+        "SELECT * FROM eventos WHERE publicado=1 AND nivel='ACTUAR_HOY' AND fecha_deteccion >= ? "
+        "ORDER BY fecha_deteccion DESC LIMIT 15", (desde,)
+    ).fetchall()]
+    pronto = [evento_a_dict(f) for f in conn.execute(
+        "SELECT * FROM eventos WHERE publicado=1 AND nivel='ACTUALIZAR_PRONTO' AND fecha_deteccion >= ? "
+        "ORDER BY fecha_deteccion DESC LIMIT 15", (desde,)
+    ).fetchall()]
+    brechas = [evento_a_dict(f) for f in conn.execute(
+        "SELECT * FROM eventos WHERE publicado=1 AND origen='hibp' AND fecha_deteccion >= ? "
+        "ORDER BY fecha_deteccion DESC LIMIT 10", (desde,)
+    ).fetchall()]
+    rw_grupos = conn.execute(
+        "SELECT grupo, COUNT(*) c FROM brechas_deepweb WHERE fecha_ataque >= ? GROUP BY grupo ORDER BY c DESC LIMIT 8",
+        (desde,),
+    ).fetchall()
+    rw_total = conn.execute("SELECT COUNT(*) FROM brechas_deepweb WHERE fecha_ataque >= ?", (desde,)).fetchone()[0]
+    return templates.TemplateResponse(request, "resumen_semanal.html", {
+        "desde": desde, "hoy": date.today().isoformat(), "criticas": criticas, "pronto": pronto,
+        "brechas": brechas, "rw_grupos": rw_grupos, "rw_total": rw_total,
+    })
+
+
+@app.get("/ecosistema", response_class=HTMLResponse)
+def pagina_ecosistema(request: Request):
+    return templates.TemplateResponse(request, "ecosistema.html", {"ecosistema": ECOSISTEMA})
+
+
+@app.get("/metodologia", response_class=HTMLResponse)
+def metodologia(request: Request):
+    return templates.TemplateResponse(request, "metodologia.html", {"cvss": config.CVSS_UMBRAL_GRAVE})
+
+
+# ------------------------------------------------------------------ API pública y Autoauditoría
+@app.get("/api/alertas")
+def api_alertas(q: str = Query("", max_length=100), nivel: str = "", categoria: str = "", origen: str = "",
+                pagina: int = Query(1, ge=1, le=10_000), por_pagina: int = Query(50, ge=1, le=200),
+                conn: sqlite3.Connection = Depends(get_conn)):
+    total, eventos = buscar_eventos(conn, q=q.strip(), nivel=nivel, categoria=categoria, origen=origen,
+                                    pagina=pagina, por_pagina=por_pagina)
+    for e in eventos:
+        e.pop("publicado", None)
+    return {"total": total, "pagina": pagina, "por_pagina": por_pagina, "alertas": eventos}
+
+
+@app.get("/api/alertas/{id_evento}")
+def api_alerta(id_evento: str, conn: sqlite3.Connection = Depends(get_conn)):
+    fila = conn.execute("SELECT * FROM eventos WHERE id_evento=? AND publicado=1", (id_evento,)).fetchone()
+    if not fila:
+        raise HTTPException(404, "Alerta no encontrada")
+    e = evento_a_dict(fila)
+    e.pop("publicado", None)
+    return e
+
+
+@app.get("/api/autoauditoria/password-range/{prefix}", response_class=PlainTextResponse)
+def api_password_range(prefix: str):
+    """Proxy k-anonymity hacia HIBP Pwned Passwords: solo recibe 5 caracteres hex del SHA-1."""
+    try:
+        return PlainTextResponse(autoauditoria.consultar_pwned_range(prefix))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    except Exception as exc:
+        raise HTTPException(502, f"No se pudo consultar HIBP Pwned Passwords: {exc}")
+
+
+class SolicitudDependencias(BaseModel):
+    formato: str = Field(..., pattern="^(requirements|package_json|go_mod)$")
+    contenido: str = Field(..., min_length=3, max_length=100_000)
+
+
+@app.post("/api/autoauditoria/dependencias")
+def api_auditar_dependencias(body: SolicitudDependencias):
+    try:
+        paquetes = autoauditoria.parsear_manifiesto(body.formato, body.contenido)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    if not paquetes:
+        return {"analizados": 0, "vulnerables": [], "nota": "No se detectaron dependencias con versión fija."}
+    try:
+        hallazgos = autoauditoria.auditar_dependencias_osv(paquetes)
+    except Exception as exc:
+        raise HTTPException(502, f"No se pudo consultar OSV.dev: {exc}")
+    return {"analizados": len(paquetes), "vulnerables": hallazgos}
+
+
+@app.get("/api/autoauditoria/exposicion")
+def api_exposicion(q: str = Query(..., min_length=2, max_length=100), conn: sqlite3.Connection = Depends(get_conn)):
+    return autoauditoria.buscar_exposicion_brechas(conn, q)
+
+
+@app.get("/feed.xml")
+def feed(request: Request, conn: sqlite3.Connection = Depends(get_conn)):
+    filas = conn.execute(
+        "SELECT * FROM eventos WHERE publicado=1 AND nivel IN ('ACTUAR_HOY','ACTUALIZAR_PRONTO') "
+        "ORDER BY fecha_deteccion DESC LIMIT 50").fetchall()
+    base = str(request.base_url).rstrip("/")
+    entradas = []
+    for f in filas:
+        e = evento_a_dict(f)
+        url = f"{base}/alertas/{quote(e['id_evento'])}"
+        entradas.append(
+            f"<entry><title>{escape('[' + e['etiqueta'] + '] ' + e['titulo'])}</title>"
+            f"<link href=\"{escape(url)}\"/><id>{escape(url)}</id>"
+            f"<updated>{escape(e['actualizado_en'])}</updated>"
+            f"<summary>{escape(e['que_paso'])}</summary></entry>")
+    actualizado = filas[0]["actualizado_en"] if filas else ahora_iso()
+    xml = (
+        '<?xml version="1.0" encoding="utf-8"?>'
+        '<feed xmlns="http://www.w3.org/2005/Atom">'
+        "<title>Portal Abierto de Ciberseguridad — Alertas</title>"
+        f'<link href="{escape(base)}/"/><id>{escape(base)}/feed.xml</id>'
+        f"<updated>{escape(actualizado)}</updated>" + "".join(entradas) + "</feed>"
+    )
+    return Response(xml, media_type="application/atom+xml")
+
+
+@app.get("/salud")
+def salud(conn: sqlite3.Connection = Depends(get_conn)):
+    ing = ultima_ingesta(conn)
+    return {"ok": True, "ultima_ingesta": ing["finalizado_en"] if ing else None}
+
+
+# ------------------------------------------------------------------ área privada: editorial
+def _tarea_actualizar() -> None:
+    with db.sesion() as conn:
+        actualizar_feeds(conn)
+
+
+@app.get("/admin", response_class=HTMLResponse)
+def admin(request: Request, msg: str = "", usuario: str = Depends(requiere_admin),
+          conn: sqlite3.Connection = Depends(get_conn)):
+    ingestas = conn.execute("SELECT * FROM ingestas ORDER BY id DESC LIMIT 10").fetchall()
+    manuales = [evento_a_dict(f) for f in conn.execute(
+        "SELECT * FROM eventos WHERE origen='manual' ORDER BY creado_en DESC LIMIT 100").fetchall()]
+    return templates.TemplateResponse(request, "admin.html", {
+        "ingestas": ingestas, "manuales": manuales, "msg": msg, "usuario": usuario})
+
+
+@app.post("/admin/actualizar", dependencies=[Depends(verificar_origen)])
+def admin_actualizar(tareas: BackgroundTasks, _: str = Depends(requiere_admin)):
+    tareas.add_task(_tarea_actualizar)
+    return redirigir("/admin", "Actualización multi-fuente (KEV, EPSS, EUVD, HIBP y Deep Web) iniciada.")
+
+
+def _lineas(texto: str) -> list[str]:
+    return [linea.strip() for linea in texto.splitlines() if linea.strip()]
+
+
+def _float_opcional(valor: str, minimo: float, maximo: float, nombre: str) -> float | None:
+    valor = (valor or "").strip().replace(",", ".")
+    if not valor:
+        return None
+    try:
+        x = float(valor)
+    except ValueError:
+        raise HTTPException(422, f"{nombre} debe ser numérico.")
+    if not minimo <= x <= maximo:
+        raise HTTPException(422, f"{nombre} fuera de rango ({minimo}–{maximo}).")
+    return x
+
+
+@app.post("/admin/eventos", dependencies=[Depends(verificar_origen)])
+def admin_crear_evento(
+    _: str = Depends(requiere_admin), conn: sqlite3.Connection = Depends(get_conn),
+    titulo: str = Form(..., max_length=200), categoria: str = Form(...),
+    estado_verificacion: str = Form(...), explotacion_activa: str = Form(...),
+    fuente_oficial_url: str = Form(..., max_length=500), que_paso: str = Form(..., max_length=1000),
+    te_afecta: str = Form(..., max_length=2000), que_hacer: str = Form(..., max_length=2000),
+    tecnologias_afectadas: str = Form("", max_length=300), cve: str = Form("", max_length=30),
+    cvss: str = Form(""), epss: str = Form(""), referencias: str = Form("", max_length=3000),
+    fecha_parche: str = Form(""), filtracion_masiva: bool = Form(False),
+):
+    if categoria not in CATEGORIAS_POR_CLAVE:
+        raise HTTPException(422, "Categoría inválida.")
+    if estado_verificacion not in ESTADOS_VERIFICACION:
+        raise HTTPException(422, "Estado de verificación inválido.")
+    if explotacion_activa not in ("sí", "no", "en_investigación"):
+        raise HTTPException(422, "Valor de explotación activa inválido.")
+    if not url_segura(fuente_oficial_url):
+        raise HTTPException(422, "La fuente oficial debe ser un enlace https:// (regla: fuente primaria obligatoria).")
+    refs = _lineas(referencias)
+    if any(not url_segura(r) for r in refs):
+        raise HTTPException(422, "Todas las referencias deben ser enlaces https://.")
+    cve = cve.strip().upper()
+    if cve and not CVE_RE.match(cve):
+        raise HTTPException(422, "Formato de CVE inválido (ej. CVE-2025-12345).")
+    if fecha_parche:
+        try:
+            date.fromisoformat(fecha_parche)
+        except ValueError:
+            raise HTTPException(422, "Fecha de parche inválida.")
+    cvss_v = _float_opcional(cvss, 0, 10, "CVSS")
+    epss_v = _float_opcional(epss, 0, 1, "EPSS")
+    afecta, hacer = _lineas(te_afecta), _lineas(que_hacer)
+    if not afecta or not hacer:
+        raise HTTPException(422, "Completá '¿Te afecta?' y '¿Qué hacer ahora?' (una línea por punto).")
+    nivel = calcular_nivel(explotacion_activa=explotacion_activa, categoria=categoria, cvss=cvss_v,
+                           epss=epss_v, filtracion_masiva=filtracion_masiva)
+    ts = ahora_iso()
+    id_evento = f"man-{datetime.now(timezone.utc):%Y%m%d}-{secrets.token_hex(3)}"
+    conn.execute(
+        """INSERT INTO eventos (id_evento, origen, cve, titulo, categoria, tecnologias_afectadas,
+           fecha_deteccion, fecha_parche, explotacion_activa, estado_verificacion, cvss, epss, nivel,
+           fuente_oficial_url, referencias, que_paso, te_afecta, que_hacer, publicado, creado_en, actualizado_en)
+           VALUES (?, 'manual', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)""",
+        (id_evento, cve or None, titulo.strip(), categoria, tecnologias_afectadas.strip(), ts[:10],
+         fecha_parche or None, explotacion_activa, estado_verificacion, cvss_v, epss_v, nivel,
+         fuente_oficial_url.strip(), json.dumps(refs), que_paso.strip(),
+         json.dumps(afecta, ensure_ascii=False), json.dumps(hacer, ensure_ascii=False), ts, ts),
+    )
+    return redirigir("/admin", f"Ficha publicada con nivel {ETIQUETAS_NIVEL[nivel]} ({id_evento}).")
+
+
+@app.post("/admin/eventos/{id_evento}/publicacion", dependencies=[Depends(verificar_origen)])
+def admin_publicacion(id_evento: str, publicado: bool = Form(...), _: str = Depends(requiere_admin),
+                      conn: sqlite3.Connection = Depends(get_conn)):
+    cur = conn.execute("UPDATE eventos SET publicado=?, actualizado_en=? WHERE id_evento=? AND origen='manual'",
+                       (int(publicado), ahora_iso(), id_evento))
+    if cur.rowcount == 0:
+        raise HTTPException(404, "Ficha manual no encontrada")
+    return redirigir("/admin", "Ficha publicada." if publicado else "Ficha retirada del portal.")
+
+
+# ------------------------------------------------------------------ área privada: análisis propios
+@app.get("/analisis", response_class=HTMLResponse)
+def analisis_panel(request: Request, msg: str = "", activo: int | None = None, estado: str = "",
+                   _: str = Depends(requiere_admin), conn: sqlite3.Connection = Depends(get_conn)):
+    activos = conn.execute(
+        """SELECT a.*, COUNT(h.id) total,
+                  SUM(CASE WHEN h.estado IN ('nuevo','en_revisión') THEN 1 ELSE 0 END) abiertos
+           FROM activos a LEFT JOIN hallazgos h ON h.activo_id = a.id GROUP BY a.id ORDER BY a.nombre""").fetchall()
+    where, params = [], []
+    if activo:
+        where.append("h.activo_id = ?")
+        params.append(activo)
+    if estado in analisis.ESTADOS:
+        where.append("h.estado = ?")
+        params.append(estado)
+    clausula = ("WHERE " + " AND ".join(where)) if where else ""
+    hallazgos = conn.execute(
+        f"""SELECT h.*, a.nombre activo FROM hallazgos h JOIN activos a ON a.id = h.activo_id {clausula}
+            ORDER BY CASE h.severidad WHEN 'CRÍTICA' THEN 0 WHEN 'ALTA' THEN 1 WHEN 'MEDIA' THEN 2
+                     WHEN 'BAJA' THEN 3 ELSE 4 END, h.ultima_vez DESC LIMIT 500""", params).fetchall()
+    return templates.TemplateResponse(request, "analisis.html", {
+        "activos": activos, "hallazgos": hallazgos, "msg": msg, "activo_sel": activo, "estado_sel": estado})
+
+
+@app.post("/analisis/activos", dependencies=[Depends(verificar_origen)])
+def analisis_crear_activo(
+    _: str = Depends(requiere_admin), conn: sqlite3.Connection = Depends(get_conn),
+    nombre: str = Form(..., max_length=200), tipo: str = Form(...),
+    autorizacion_ref: str = Form(..., min_length=3, max_length=500),
+    autorizado_por: str = Form(..., min_length=2, max_length=200),
+    confirmo_autorizacion: bool = Form(False),
+):
+    if not confirmo_autorizacion:
+        raise HTTPException(422, "Debés confirmar que el activo es propio o que tenés autorización escrita.")
+    if tipo not in ("repositorio", "dominio", "contenedor", "aplicacion", "otro"):
+        raise HTTPException(422, "Tipo de activo inválido.")
+    try:
+        conn.execute("INSERT INTO activos (nombre, tipo, autorizacion_ref, autorizado_por, creado_en) "
+                     "VALUES (?, ?, ?, ?, ?)",
+                     (nombre.strip(), tipo, autorizacion_ref.strip(), autorizado_por.strip(), ahora_iso()))
+    except sqlite3.IntegrityError:
+        raise HTTPException(409, "Ya existe un activo con ese nombre.")
+    return redirigir("/analisis", f"Activo '{nombre.strip()}' registrado.")
+
+
+@app.post("/analisis/importar", dependencies=[Depends(verificar_origen)])
+async def analisis_importar(
+    _: str = Depends(requiere_admin), activo_id: int = Form(...), herramienta: str = Form(...),
+    archivo: UploadFile = File(...),
+):
+    crudo = await archivo.read(config.MAX_REPORTE_BYTES + 1)
+    if len(crudo) > config.MAX_REPORTE_BYTES:
+        raise HTTPException(413, "El reporte supera el tamaño máximo permitido.")
+    try:
+        hallazgos = analisis.parsear(herramienta, crudo)
+    except analisis.ReporteInvalido as exc:
+        raise HTTPException(422, str(exc))
+    with db.sesion() as conn:
+        if not conn.execute("SELECT 1 FROM activos WHERE id=?", (activo_id,)).fetchone():
+            raise HTTPException(404, "Activo no registrado: registralo con su autorización antes de importar.")
+        r = analisis.guardar_hallazgos(conn, activo_id, hallazgos)
+    return redirigir(f"/analisis?activo={activo_id}",
+                     f"{herramienta}: {r['total']} hallazgos ({r['nuevos']} nuevos, {r['repetidos']} ya conocidos).")
+
+
+@app.post("/analisis/hallazgos/{hallazgo_id}/estado", dependencies=[Depends(verificar_origen)])
+def analisis_estado(hallazgo_id: int, estado: str = Form(...), volver: str = Form("/analisis"),
+                    _: str = Depends(requiere_admin), conn: sqlite3.Connection = Depends(get_conn)):
+    if estado not in analisis.ESTADOS:
+        raise HTTPException(422, "Estado inválido.")
+    cur = conn.execute("UPDATE hallazgos SET estado=? WHERE id=?", (estado, hallazgo_id))
+    if cur.rowcount == 0:
+        raise HTTPException(404, "Hallazgo no encontrado")
+    if not volver.startswith("/analisis"):
+        volver = "/analisis"
+    return redirigir(volver)
+
+
+@app.get("/api/analisis/hallazgos")
+def api_hallazgos(_: str = Depends(requiere_admin), conn: sqlite3.Connection = Depends(get_conn)):
+    filas = conn.execute("SELECT h.*, a.nombre activo FROM hallazgos h JOIN activos a ON a.id=h.activo_id "
+                         "ORDER BY h.ultima_vez DESC LIMIT 1000").fetchall()
+    return JSONResponse([dict(f) for f in filas])
+
+
+@app.get("/api/analisis/export-defectdojo")
+def api_export_defectdojo(_: str = Depends(requiere_admin), conn: sqlite3.Connection = Depends(get_conn)):
+    filas = [dict(f) for f in conn.execute(
+        "SELECT h.*, a.nombre activo FROM hallazgos h JOIN activos a ON a.id=h.activo_id "
+        "ORDER BY h.ultima_vez DESC LIMIT 1000"
+    ).fetchall()]
+    return JSONResponse(
+        analisis.exportar_defectdojo(filas),
+        headers={"Content-Disposition": 'attachment; filename="defectdojo-generic-findings.json"'},
+    )

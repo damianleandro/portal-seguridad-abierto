@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block titulo %}Autoauditoría · Portal Abierto de Ciberseguridad{% endblock %}
+{% block contenido %}
+<h1>Autoauditoría rápida y privada</h1>
+<p class="seccion__ayuda">Cuatro comprobaciones prácticas para personas, desarrolladores y pymes.
+  <strong>No almacenamos contraseñas, archivos ni resultados.</strong></p>
+
+<div class="dos-columnas">
+<section class="panel">
+  <h2>1. ¿Tu contraseña apareció en filtraciones?</h2>
+  <p class="seccion__ayuda">Usa el protocolo <em>k-anonymity</em> de HIBP Pwned Passwords: tu navegador calcula el hash SHA-1 localmente y solo envía los primeros 5 caracteres. Tu contraseña <strong>nunca sale de tu equipo</strong>.</p>
+  <form id="form-pwned" class="formulario">
+    <label class="ancho">Contraseña a comprobar
+      <input id="pw-input" type="password" autocomplete="off" required placeholder="Escribí una clave para verificar">
+    </label>
+    <button class="boton" type="submit">Verificar de forma anónima</button>
+  </form>
+  <div id="pw-result" role="status" aria-live="polite"></div>
+</section>
+
+<section class="panel">
+  <h2>2. ¿Tu dominio o servicio figura en brechas / Deep Web?</h2>
+  <p class="seccion__ayuda">Busca en las brechas confirmadas (HIBP) y en el monitor de extorsión ransomware (Ransomware.live) indexados por el portal.</p>
+  <form id="form-exposicion" class="formulario">
+    <label class="ancho">Dominio, empresa o servicio
+      <input id="exp-input" type="search" required minlength="2" maxlength="100" placeholder="Ej. ejemplo.com o nombre del servicio">
+    </label>
+    <button class="boton" type="submit">Buscar exposición</button>
+  </form>
+  <div id="exp-result" role="status" aria-live="polite"></div>
+</section>
+</div>
+
+<section class="panel">
+  <h2>3. Auditoría de dependencias en vivo (OSV.dev)</h2>
+  <p class="seccion__ayuda">Pegá tu <code>requirements.txt</code>, <code>package.json</code> o <code>go.mod</code> para consultar vulnerabilidades públicas en tiempo real contra la base abierta <a href="https://osv.dev/" rel="noopener">OSV.dev</a> (hasta 80 paquetes con versión fija).</p>
+  <form id="form-deps" class="formulario">
+    <label>Formato
+      <select id="deps-formato">
+        <option value="requirements">Python (requirements.txt)</option>
+        <option value="package_json">Node.js (package.json)</option>
+        <option value="go_mod">Go (go.mod)</option>
+      </select>
+    </label>
+    <label class="ancho">Contenido del archivo
+      <textarea id="deps-contenido" rows="5" required placeholder="Ej.&#10;requests==2.25.0&#10;django==3.2.0"></textarea>
+    </label>
+    <button class="boton" type="submit">Auditar dependencias</button>
+  </form>
+  <div id="deps-result" role="status" aria-live="polite"></div>
+</section>
+
+<section class="panel">
+  <h2>4. Autoevaluación de higiene digital (Personal / PyME)</h2>
+  <p class="seccion__ayuda">Respondé con sinceridad para obtener tu puntaje y un plan de acción priorizado (se calcula 100 % en tu navegador).</p>
+  <form id="form-higiene" class="cuestionario">
+    {% set preguntas = [
+      ("p1", "¿Usás contraseñas únicas y largas (14+ caracteres) guardadas en un gestor de contraseñas?", "Instalá un gestor de contraseñas (ej. Bitwarden o KeePassXC) y reemplazá las claves repetidas empezando por correo y banco."),
+      ("p2", "¿Tenés verificación en dos pasos (2FA con app o passkey) en correo, banco, redes y repositorios?", "Activá 2FA con app autenticadora o llave de paso (passkey) en tu correo principal, banco y cuentas laborales."),
+      ("p3", "¿Mantenés activas las actualizaciones automáticas en navegador, celular y sistema operativo?", "Activá actualizaciones automáticas en Windows/macOS/Android/iOS y reiniciá al menos una vez por semana."),
+      ("p4", "¿Hacés copias de seguridad periódicas con al menos una copia desconectada (regla 3-2-1) contra ransomware?", "Configurá un respaldo automático y mantené una copia offline o inmutable probada para recuperarte de un ransomware."),
+      ("p5", "¿Cambiaste la contraseña de administración del router Wi-Fi y desactivaste el acceso remoto?", "Entrá al panel de tu router, actualizá el firmware, cambiá la clave por defecto y apagá la administración desde Internet."),
+      ("p6", "¿Verificás por un canal alternativo (llamada o web oficial) antes de pagar facturas o abrir enlaces urgentes?", "Establecé la regla de nunca actuar por urgencia en SMS/WhatsApp/correo: verificá siempre por un canal independiente."),
+      ("p7", "¿Tenés cifrado de disco activo (BitLocker / FileVault / bloqueo en celular) en los equipos portátiles?", "Activá el cifrado completo del disco en laptops y bloqueo biométrico/PIN largo en celulares."),
+      ("p8", "¿Los usuarios diarios trabajan sin permisos de administrador innecesarios (mínimo privilegio)?", "Usá cuentas estándar para el trabajo cotidiano y reservá cuentas de administrador solo para tareas puntuales.")
+    ] %}
+    {% for pid, texto, tip in preguntas %}
+    <fieldset class="pregunta" data-tip="{{ tip }}">
+      <legend>{{ loop.index }}. {{ texto }}</legend>
+      <label><input type="radio" name="{{ pid }}" value="2" required> Sí, en todo</label>
+      <label><input type="radio" name="{{ pid }}" value="1"> En parte</label>
+      <label><input type="radio" name="{{ pid }}" value="0"> No</label>
+    </fieldset>
+    {% endfor %}
+    <button class="boton" type="submit">Calcular diagnóstico</button>
+  </form>
+  <div id="higiene-result" role="status" aria-live="polite"></div>
+</section>
+{% endblock %}

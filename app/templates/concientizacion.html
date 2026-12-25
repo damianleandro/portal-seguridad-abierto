@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block titulo %}Concientización · Portal Abierto de Ciberseguridad{% endblock %}
+{% block contenido %}
+<h1>Concientización y prevención cotidiana</h1>
+<p class="seccion__ayuda">Guías claras para reconocer engaños reales y saber exactamente qué hacer si ocurre un incidente.</p>
+
+<div class="grilla">
+  <article class="tarjeta tarjeta--actuar_hoy">
+    <p class="tarjeta__meta"><span class="etiqueta etiqueta--actuar_hoy">PRIMERAS 24 H</span></p>
+    <h2 class="tarjeta__titulo">¿Sufriste una brecha o caíste en un enlace falso?</h2>
+    <ol>
+      <li>Desconectá el equipo de Internet si sospechás malware o ransomware.</li>
+      <li>Desde otro dispositivo limpio, cambiá primero la clave de tu correo y luego banco/redes.</li>
+      <li>Cerrá todas las sesiones activas y revisá reglas de reenvío automático en tu correo.</li>
+      <li>Activá 2FA y avisá al banco o a tu responsable de sistemas cuanto antes.</li>
+    </ol>
+  </article>
+
+  <article class="tarjeta tarjeta--actualizar_pronto">
+    <p class="tarjeta__meta"><span class="etiqueta etiqueta--actualizar_pronto">ESTAFA FRECUENTE</span></p>
+    <h2 class="tarjeta__titulo">Phishing, smishing y QR falsos (quishing)</h2>
+    <ul>
+      <li><strong>Urgencia artificial:</strong> «tu cuenta se bloquea en 2 horas» o «paquete retenido».</li>
+      <li><strong>Dominios parecidos:</strong> revisá el dominio exacto antes de escribir claves.</li>
+      <li><strong>Códigos QR pegados:</strong> desconfiá de stickers sobre carteles de pago o estacionamiento.</li>
+      <li><strong>Llamadas con voz clonada:</strong> acordá una palabra clave familiar para emergencias.</li>
+    </ul>
+  </article>
+
+  <article class="tarjeta tarjeta--informativo">
+    <p class="tarjeta__meta"><span class="etiqueta etiqueta--informativo">HÁBITOS CLAVE</span></p>
+    <h2 class="tarjeta__titulo">4 medidas que bloquean la mayoría de los ataques</h2>
+    <ol>
+      <li><strong>Actualizar rápido</strong> navegador, celular y sistema operativo.</li>
+      <li><strong>No repetir contraseñas:</strong> un gestor gratuito te quita el esfuerzo de memorizarlas.</li>
+      <li><strong>2FA o Passkeys</strong> en correo, banco y cuentas laborales.</li>
+      <li><strong>Copia de seguridad desconectada</strong> para tus fotos y documentos importantes.</li>
+    </ol>
+  </article>
+</div>
+
+<section class="panel">
+  <h2>Mini-test práctico: ¿detectás el engaño?</h2>
+  <p class="seccion__ayuda">Elegí la opción más segura en estos 5 escenarios cotidianos.</p>
+  <form id="form-phishing" class="cuestionario">
+    <fieldset class="pregunta" data-correcta="b" data-explicacion="Los bancos nunca piden códigos de verificación ni desbloqueos por enlace en SMS. Entrá siempre escribiendo la dirección oficial o desde la app.">
+      <legend>1. Recibís un SMS: «[Banco] Operación inusual por 890 €. Cancelá ahora en http://banco-alerta-segura.info».</legend>
+      <label><input type="radio" name="q1" value="a" required> Entro al enlace rápido para cancelar el cobro.</label>
+      <label><input type="radio" name="q1" value="b"> Ignoro el enlace y reviso mis movimientos directamente en la app oficial del banco.</label>
+    </fieldset>
+    <fieldset class="pregunta" data-correcta="a" data-explicacion="El fraude del CEO / cambio de IBAN es muy común en pymes. Un cambio de cuenta bancaria siempre se confirma por teléfono usando un número previo conocido.">
+      <legend>2. Un proveedor habitual envía un correo pidiendo transferir la factura de hoy a una nueva cuenta bancaria «por auditoría urgente».</legend>
+      <label><input type="radio" name="q2" value="a" required> Llamo al teléfono habitual del proveedor (no al del correo) para confirmar el cambio.</label>
+      <label><input type="radio" name="q2" value="b"> Respondo el mismo correo preguntando si es verdad y transfiero si dicen que sí.</label>
+    </fieldset>
+    <fieldset class="pregunta" data-correcta="b" data-explicacion="Las estafas por QR (quishing) pegan stickers falsos encima del QR real para llevarte a una pasarela de pago falsa.">
+      <legend>3. En un parquímetro ves un código QR impreso en un sticker pegado encima del cartel original.</legend>
+      <label><input type="radio" name="q3" value="a" required> Lo escaneo y pongo los datos de mi tarjeta.</label>
+      <label><input type="radio" name="q3" value="b"> No lo escaneo; uso la app oficial de estacionamiento o pago en el parquímetro.</label>
+    </fieldset>
+    <fieldset class="pregunta" data-correcta="a" data-explicacion="Si alguien te pide un código de 6 dígitos que llegó por SMS/WhatsApp, intenta robar tu cuenta (secuestro de WhatsApp o bypass de 2FA).">
+      <legend>4. Un contacto te escribe por WhatsApp: «Te envié un código de 6 dígitos por error, ¿me lo pasás?».</legend>
+      <label><input type="radio" name="q4" value="a" required> Nunca lo comparto; le aviso por llamada que pudieron haberle robado la cuenta.</label>
+      <label><input type="radio" name="q4" value="b"> Se lo paso porque es un amigo de confianza.</label>
+    </fieldset>
+    <fieldset class="pregunta" data-correcta="b" data-explicacion="Los avisos de vulnerabilidades activas (KEV) en navegadores se mitigan en segundos actualizando y reiniciando el navegador.">
+      <legend>5. El portal publica una alerta [ACTUAR HOY] por una falla explotada activamente en tu navegador.</legend>
+      <label><input type="radio" name="q5" value="a" required> Espero al mes que viene cuando reinicie la computadora.</label>
+      <label><input type="radio" name="q5" value="b"> Actualizo hoy desde Configuración › Acerca de y reinicio el navegador.</label>
+    </fieldset>
+    <button class="boton" type="submit">Corregir test</button>
+  </form>
+  <div id="phishing-result" role="status" aria-live="polite"></div>
+</section>
+{% endblock %}

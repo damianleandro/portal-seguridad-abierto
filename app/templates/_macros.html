@@ -1,0 +1,16 @@
+{% macro tarjeta(e) -%}
+<article class="tarjeta tarjeta--{{ e.nivel|lower }}">
+  <p class="tarjeta__meta">
+    <span class="etiqueta etiqueta--{{ e.nivel|lower }}">{{ e.etiqueta }}</span>
+    <span>{{ e.categoria_nombre }}</span>
+    <time datetime="{{ e.fecha_deteccion }}">{{ e.fecha_deteccion|fecha }}</time>
+  </p>
+  <h3 class="tarjeta__titulo"><a href="/alertas/{{ e.id_evento|urlencode }}">{{ e.titulo }}</a></h3>
+  <p class="tarjeta__resumen">{{ e.que_paso }}</p>
+  <p class="tarjeta__datos">
+    {% if e.cve %}<span class="mono">{{ e.cve }}</span>{% endif %}
+    {% if e.epss is not none %}<span title="Probabilidad estimada de explotación en 30 días">EPSS {{ e.epss|porcentaje }}</span>{% endif %}
+    {% if e.ransomware %}<span class="chip chip--alerta">Usada en ransomware</span>{% endif %}
+  </p>
+</article>
+{%- endmacro %}

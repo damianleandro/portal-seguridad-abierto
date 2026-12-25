@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block titulo %}Cómo trabajamos · Portal Abierto de Ciberseguridad{% endblock %}
+{% block contenido %}
+<article class="prosa">
+<h1>Cómo trabajamos</h1>
+<p>Cada ficha responde tres preguntas: <strong>¿Qué pasó?</strong>, <strong>¿Me afecta?</strong> y <strong>¿Qué hago hoy?</strong>
+   Solo publicamos con al menos una fuente primaria (aviso del fabricante, CVE/NVD, CISA KEV, CERT nacional).</p>
+
+<h2>Niveles de urgencia</h2>
+<dl class="niveles">
+  <dt><span class="etiqueta etiqueta--actuar_hoy">ACTUAR HOY</span></dt>
+  <dd>Explotación activa confirmada (catálogo KEV) en tecnología de uso masivo — navegadores, sistemas operativos, celulares,
+      mensajería, correo, routers, VPN, apps bancarias, ecosistemas como WordPress o npm — o filtración masiva de credenciales.</dd>
+  <dt><span class="etiqueta etiqueta--actualizar_pronto">ACTUALIZAR PRONTO</span></dt>
+  <dd>Vulnerabilidad grave (CVSS ≥ {{ cvss }} o EPSS ≥ {{ EPSS_UMBRAL|porcentaje }}) con parche disponible, o explotación activa
+      en productos empresariales/de nicho.</dd>
+  <dt><span class="etiqueta etiqueta--informativo">PREVENCIÓN</span></dt>
+  <dd>Nuevas modalidades de estafa (phishing, QR, deepfakes de voz), cambios de privacidad o lecciones técnicas útiles.</dd>
+</dl>
+
+<h2>Glosario rápido</h2>
+<dl>
+  <dt>CVE</dt><dd>Código único que identifica una falla de seguridad pública (ej. CVE-2025-12345).</dd>
+  <dt>KEV</dt><dd>Catálogo de CISA (EE. UU.) con fallas que <em>ya se están aprovechando</em> en ataques reales.</dd>
+  <dt>EPSS</dt><dd>Probabilidad estimada (0–100 %) de que una falla sea explotada en los próximos 30 días, calculada por FIRST.org.</dd>
+  <dt>CVSS</dt><dd>Puntaje de gravedad técnica de 0 a 10.</dd>
+</dl>
+
+<h2>Contra las falsas alarmas</h2>
+<ul>
+  <li>Nada de redes sociales sin confirmación de una fuente primaria.</li>
+  <li>Distinguimos <em>brecha confirmada</em>, <em>explotación confirmada</em>, <em>vulnerabilidad parcheada</em> y <em>reporte en investigación</em>.</li>
+  <li>Registramos fecha de detección, de parche y de última actualización de cada ficha.</li>
+</ul>
+
+<h2>Análisis propios</h2>
+<p>El portal consolida resultados de osv-scanner, Gitleaks y nuclei <strong>exclusivamente sobre activos propios o con autorización
+   escrita</strong>. No ejecuta escaneos contra terceros y nunca almacena el valor de credenciales detectadas.</p>
+</article>
+{% endblock %}

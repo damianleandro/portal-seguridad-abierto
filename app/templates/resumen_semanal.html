@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_macros.html" import tarjeta %}
+{% block titulo %}Resumen semanal · Portal Abierto de Ciberseguridad{% endblock %}
+{% block contenido %}
+<h1>Resumen semanal de ciberseguridad</h1>
+<p class="meta">Período: {{ desde|fecha }} al {{ hoy|fecha }} · Generado automáticamente con fuentes verificadas.</p>
+
+<ul class="resumen">
+  <li class="resumen__item resumen__item--actuar_hoy"><a href="#sec-criticas"><strong>{{ criticas|length }}</strong> alertas para actuar hoy</a></li>
+  <li class="resumen__item resumen__item--actualizar_pronto"><a href="#sec-pronto"><strong>{{ pronto|length }}</strong> para actualizar pronto</a></li>
+  <li class="resumen__item resumen__item--informativo"><a href="#sec-deepweb"><strong>{{ rw_total }}</strong> menciones Deep Web / Ransomware</a></li>
+</ul>
+
+<section id="sec-criticas">
+  <h2 class="seccion seccion--actuar_hoy">Prioridad máxima de la semana</h2>
+  {% if criticas %}<div class="grilla">{% for e in criticas %}{{ tarjeta(e) }}{% endfor %}</div>
+  {% else %}<p class="vacio">Sin alertas críticas nuevas en los últimos 7 días.</p>{% endif %}
+</section>
+
+<section id="sec-pronto">
+  <h2 class="seccion seccion--actualizar_pronto">Actualizaciones recomendadas</h2>
+  {% if pronto %}<div class="grilla">{% for e in pronto %}{{ tarjeta(e) }}{% endfor %}</div>
+  {% else %}<p class="vacio">Sin novedades en este nivel durante la última semana.</p>{% endif %}
+</section>
+
+{% if brechas %}
+<section>
+  <h2 class="seccion seccion--informativo">Brechas de datos confirmadas (HIBP)</h2>
+  <div class="grilla">{% for e in brechas %}{{ tarjeta(e) }}{% endfor %}</div>
+</section>
+{% endif %}
+
+<section id="sec-deepweb" class="panel">
+  <h2>Actividad en sitios de extorsión (Deep Web — últimos 7 días)</h2>
+  <p class="seccion__ayuda">Grupos más activos reportados por Ransomware.live. <a href="/deepweb">Abrir monitor completo →</a></p>
+  <table class="tabla">
+    <thead><tr><th>Grupo</th><th>Reclamos (7 días)</th></tr></thead>
+    <tbody>
+    {% for g in rw_grupos %}
+      <tr><td><a href="/deepweb?grupo={{ g.grupo|urlencode }}">{{ g.grupo }}</a></td><td>{{ g.c }}</td></tr>
+    {% else %}<tr><td colspan="2">Sin actividad registrada en este período.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

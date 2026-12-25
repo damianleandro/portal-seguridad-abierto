@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block titulo %}Monitor Deep Web y Filtraciones · Portal Abierto de Ciberseguridad{% endblock %}
+{% block contenido %}
+<h1>Monitor Deep Web y Filtraciones</h1>
+<p class="seccion__ayuda">Seguimiento legal y defensivo de brechas de datos confirmadas (<a href="https://haveibeenpwned.com/" rel="noopener">HIBP</a>)
+  y reclamos recientes publicados por grupos de ransomware en sitios de extorsión de la dark web (<a href="https://www.ransomware.live/" rel="noopener">Ransomware.live</a>).
+  <strong>No alojamos ni enlazamos datos robados.</strong></p>
+
+<section class="panel">
+  <h2>Publicaciones recientes en sitios de extorsión (Deep Web CTI)</h2>
+  <form class="filtros" method="get" action="/deepweb" role="search">
+    <label>Buscar víctima, dominio o sector <input type="search" name="q" value="{{ q }}" maxlength="100" placeholder="Ej. salud, banco, empresa.es"></label>
+    <label>Región / País
+      <select name="pais">
+        <option value="">Todos</option>
+        <option value="HISPANO" {% if pais == 'HISPANO' %}selected{% endif %}>España y LATAM</option>
+        <option value="ES" {% if pais == 'ES' %}selected{% endif %}>España (ES)</option>
+        <option value="AR" {% if pais == 'AR' %}selected{% endif %}>Argentina (AR)</option>
+        <option value="MX" {% if pais == 'MX' %}selected{% endif %}>México (MX)</option>
+        <option value="CO" {% if pais == 'CO' %}selected{% endif %}>Colombia (CO)</option>
+        <option value="CL" {% if pais == 'CL' %}selected{% endif %}>Chile (CL)</option>
+        <option value="US" {% if pais == 'US' %}selected{% endif %}>Estados Unidos (US)</option>
+      </select>
+    </label>
+    <label>Grupo
+      <select name="grupo">
+        <option value="">Todos</option>
+        {% for g in grupos %}<option value="{{ g.grupo }}" {% if g.grupo == grupo %}selected{% endif %}>{{ g.grupo }} ({{ g.c }})</option>{% endfor %}
+      </select>
+    </label>
+    <button class="boton" type="submit">Filtrar</button>
+  </form>
+  <p class="meta">{{ registros|length }} registro(s) mostrados · Fuente: inteligencia abierta Ransomware.live (los reclamos de grupos requieren verificación).</p>
+  <table class="tabla">
+    <thead><tr><th>Fecha</th><th>Víctima</th><th>Grupo</th><th>País</th><th>Sector</th><th>Referencia</th></tr></thead>
+    <tbody>
+    {% for r in registros %}
+      <tr>
+        <td>{{ r.fecha_ataque|fecha }}</td>
+        <td><strong>{{ r.victima }}</strong>{% if r.dominio %}<br><span class="meta mono">{{ r.dominio }}</span>{% endif %}</td>
+        <td><span class="chip chip--alerta">{{ r.grupo }}</span></td>
+        <td>{{ r.pais or "—" }}</td>
+        <td>{{ r.sector or "—" }}</td>
+        <td><a href="{{ r.url_referencia }}" rel="noopener noreferrer">Ficha CTI</a></td>
+      </tr>
+    {% else %}<tr><td colspan="6">Sin registros con esos filtros.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="panel">
+  <h2>Últimas brechas de datos confirmadas (Have I Been Pwned)</h2>
+  <div class="grilla">
+  {% for e in brechas_hibp %}
+    <article class="tarjeta tarjeta--{{ e.nivel|lower }}">
+      <p class="tarjeta__meta"><span class="etiqueta etiqueta--{{ e.nivel|lower }}">{{ e.etiqueta }}</span> <time>{{ e.fecha_deteccion|fecha }}</time></p>
+      <h3 class="tarjeta__titulo"><a href="/alertas/{{ e.id_evento|urlencode }}">{{ e.titulo }}</a></h3>
+      <p class="tarjeta__resumen">{{ e.que_paso }}</p>
+    </article>
+  {% else %}<p class="vacio">Todavía no se cargaron brechas HIBP.</p>{% endfor %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "_macros.html" import tarjeta %}
+{% block contenido %}
+<section class="hero">
+  <h1>Autoauditoría, análisis y concientización en ciberseguridad</h1>
+  <p>Portal abierto en español con fuentes primarias verificadas (CISA KEV, ENISA EUVD, EPSS, HIBP y monitoreo legal de brechas en la deep web).
+     Cada alerta responde: <strong>¿Qué pasó?</strong>, <strong>¿Me afecta?</strong> y <strong>¿Qué hago hoy?</strong></p>
+
+  <div class="pilares">
+    <a class="pilar" href="/autoauditoria">
+      <strong>1. Autoauditoría</strong>
+      <span>Comprobá contraseñas filtradas (k-anonymity), exposición en brechas, dependencias (OSV.dev) e higiene digital.</span>
+    </a>
+    <a class="pilar" href="/deepweb">
+      <strong>2. Análisis y Deep Web</strong>
+      <span>{{ total_deepweb }} registros recientes de sitios de extorsión ransomware, brechas HIBP y escáneres en activos propios.</span>
+    </a>
+    <a class="pilar" href="/concientizacion">
+      <strong>3. Concientización</strong>
+      <span>Guías prácticas sin jerga, mini-test de detección de phishing y plan ante incidentes para personas y pymes.</span>
+    </a>
+  </div>
+
+  <ul class="resumen" aria-label="Resumen de los últimos {{ dias }} días">
+    <li class="resumen__item resumen__item--actuar_hoy"><a href="/alertas?nivel=ACTUAR_HOY"><strong>{{ conteos.ACTUAR_HOY }}</strong> para actuar hoy</a></li>
+    <li class="resumen__item resumen__item--actualizar_pronto"><a href="/alertas?nivel=ACTUALIZAR_PRONTO"><strong>{{ conteos.ACTUALIZAR_PRONTO }}</strong> para actualizar pronto</a></li>
+    <li class="resumen__item resumen__item--informativo"><a href="/alertas?nivel=INFORMATIVO"><strong>{{ conteos.INFORMATIVO }}</strong> de prevención</a></li>
+  </ul>
+  <p class="meta">Últimos {{ dias }} días · {{ total }} fichas en el histórico ·
+    Última actualización: {{ ingesta.finalizado_en|fecha if ingesta else "pendiente" }} ·
+    <a href="/resumen-semanal">Ver resumen semanal →</a></p>
+</section>
+
+<section aria-labelledby="t-hoy">
+  <h2 id="t-hoy" class="seccion seccion--actuar_hoy">Actuar hoy</h2>
+  <p class="seccion__ayuda">Fallas con explotación activa en tecnología masiva o filtraciones críticas confirmadas.</p>
+  {% if hoy %}<div class="grilla">{% for e in hoy %}{{ tarjeta(e) }}{% endfor %}</div>
+  {% else %}<p class="vacio">No hay alertas críticas recientes.</p>{% endif %}
+</section>
+
+<section aria-labelledby="t-pronto">
+  <h2 id="t-pronto" class="seccion seccion--actualizar_pronto">Actualizar pronto</h2>
+  <p class="seccion__ayuda">Fallas graves o explotadas en productos empresariales y brechas confirmadas.</p>
+  {% if pronto %}<div class="grilla">{% for e in pronto %}{{ tarjeta(e) }}{% endfor %}</div>
+  {% else %}<p class="vacio">Sin novedades en este nivel.</p>{% endif %}
+  <p><a class="boton boton--secundario" href="/alertas">Ver todas las alertas</a></p>
+</section>
+
+{% if informativo %}
+<section aria-labelledby="t-prev">
+  <h2 id="t-prev" class="seccion seccion--informativo">Prevención y estafas</h2>
+  <div class="grilla">{% for e in informativo %}{{ tarjeta(e) }}{% endfor %}</div>
+</section>
+{% endif %}
+{% endblock %}

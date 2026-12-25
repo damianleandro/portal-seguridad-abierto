@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titulo %}Ecosistema Open Source · Portal Abierto de Ciberseguridad{% endblock %}
+{% block contenido %}
+<h1>Ecosistema Open Source conectado</h1>
+<p class="seccion__ayuda">Repositorios de GitHub verificados, con licencias abiertas claras, mantenimiento activo y alta adopción comunitaria
+  que amplían las capacidades de inteligencia de amenazas, deep web, autoauditoría y gestión de hallazgos.</p>
+
+{% for bloque in ecosistema %}
+<section class="panel">
+  <h2>{{ bloque.categoria }}</h2>
+  <table class="tabla">
+    <thead><tr><th>Repositorio</th><th>Adopción</th><th>Licencia</th><th>Integración</th><th>Rol en el portal</th></tr></thead>
+    <tbody>
+    {% for r in bloque.repos %}
+      <tr>
+        <td class="mono"><a href="{{ r.url }}" rel="noopener noreferrer">{{ r.nombre }}</a></td>
+        <td>{{ r.estrellas }}</td>
+        <td>{{ r.licencia }}</td>
+        <td><span class="chip chip--ok">{{ r.estado }}</span></td>
+        <td>{{ r.rol }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endfor %}
+{% endblock %}

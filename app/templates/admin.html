@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block titulo %}Área editorial · Portal Abierto de Ciberseguridad{% endblock %}
+{% block contenido %}
+<h1>Área editorial</h1>
+<p class="meta">Sesión: {{ usuario }} · <a href="/analisis">Ir a análisis propios →</a></p>
+
+<section class="panel">
+  <h2>Fuentes automáticas (CISA KEV + EPSS)</h2>
+  <form method="post" action="/admin/actualizar"><button class="boton" type="submit">Actualizar ahora</button></form>
+  <p class="seccion__ayuda">Frecuencia sugerida: cada 4–6 h con <code>python -m scripts.actualizar_feeds</code> (cron).</p>
+  <table class="tabla">
+    <thead><tr><th>Inicio</th><th>Fin</th><th>Resultado</th><th>Procesados</th><th>Detalle</th></tr></thead>
+    <tbody>
+    {% for i in ingestas %}
+      <tr><td>{{ i.iniciado_en|fecha }}</td><td>{{ i.finalizado_en|fecha }}</td>
+        <td>{% if i.ok %}<span class="chip chip--ok">OK</span>{% elif i.finalizado_en %}<span class="chip chip--alerta">Error</span>{% else %}<span class="chip">En curso</span>{% endif %}</td>
+        <td>{{ i.procesados }}</td><td>{{ i.detalle or "" }}</td></tr>
+    {% else %}<tr><td colspan="5">Todavía no se ejecutó ninguna ingesta.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="panel">
+  <h2>Nueva ficha manual</h2>
+  <p class="seccion__ayuda">Para filtraciones, estafas regionales o avisos de fabricantes que no están en KEV.
+     El nivel se calcula con la matriz de impacto. Una línea por punto en las listas.</p>
+  <form class="formulario" method="post" action="/admin/eventos">
+    <label class="ancho">Titular claro y sin alarmismo <input name="titulo" required maxlength="200"></label>
+    <label>Tecnología
+      <select name="categoria" required>{% for c in CATEGORIAS %}<option value="{{ c.clave }}">{{ c.nombre }}</option>{% endfor %}</select>
+    </label>
+    <label>Estado de verificación
+      <select name="estado_verificacion" required>{% for k, v in ESTADOS_VERIFICACION.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+    </label>
+    <label>¿Explotación activa?
+      <select name="explotacion_activa" required><option value="sí">Sí</option><option value="no" selected>No</option><option value="en_investigación">En investigación</option></select>
+    </label>
+    <label>CVE (opcional) <input name="cve" maxlength="30" pattern="CVE-\d{4}-\d{4,}" placeholder="CVE-2025-12345"></label>
+    <label>CVSS (opcional) <input name="cvss" inputmode="decimal" placeholder="0–10"></label>
+    <label>EPSS (opcional) <input name="epss" inputmode="decimal" placeholder="0–1"></label>
+    <label>Fecha de parche (opcional) <input type="date" name="fecha_parche"></label>
+    <label class="check"><input type="checkbox" name="filtracion_masiva" value="true"> Filtración masiva confirmada de credenciales/datos con impacto local</label>
+    <label class="ancho">Tecnologías afectadas <input name="tecnologias_afectadas" maxlength="300" placeholder="Ej. WhatsApp Android 2.24.x"></label>
+    <label class="ancho">Fuente primaria (https) <input type="url" name="fuente_oficial_url" required pattern="https://.+" maxlength="500"></label>
+    <label class="ancho">¿Qué pasó? (2–3 líneas, sin siglas sin explicar) <textarea name="que_paso" required maxlength="1000" rows="3"></textarea></label>
+    <label class="ancho">¿Te afecta? <textarea name="te_afecta" required maxlength="2000" rows="3"></textarea></label>
+    <label class="ancho">¿Qué hacer ahora? <textarea name="que_hacer" required maxlength="2000" rows="3"></textarea></label>
+    <label class="ancho">Referencias adicionales (https, una por línea) <textarea name="referencias" maxlength="3000" rows="2"></textarea></label>
+    <p class="ancho seccion__ayuda">Control de calidad: enlaces oficiales y activos; sin datos personales, contraseñas, tokens ni exploits.</p>
+    <button class="boton" type="submit">Publicar ficha</button>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>Fichas manuales</h2>
+  <table class="tabla">
+    <thead><tr><th>Fecha</th><th>Nivel</th><th>Titular</th><th>Estado</th><th></th></tr></thead>
+    <tbody>
+    {% for e in manuales %}
+      <tr><td>{{ e.creado_en|fecha }}</td><td><span class="etiqueta etiqueta--{{ e.nivel|lower }}">{{ e.etiqueta }}</span></td>
+        <td>{% if e.publicado %}<a href="/alertas/{{ e.id_evento|urlencode }}">{{ e.titulo }}</a>{% else %}{{ e.titulo }}{% endif %}</td>
+        <td>{{ "Publicada" if e.publicado else "Retirada" }}</td>
+        <td><form method="post" action="/admin/eventos/{{ e.id_evento|urlencode }}/publicacion">
+          <input type="hidden" name="publicado" value="{{ 'false' if e.publicado else 'true' }}">
+          <button class="boton boton--secundario" type="submit">{{ "Retirar" if e.publicado else "Publicar" }}</button></form></td></tr>
+    {% else %}<tr><td colspan="5">Sin fichas manuales.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

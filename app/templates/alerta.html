@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block titulo %}{{ e.titulo }} · Portal Abierto de Ciberseguridad{% endblock %}
+{% block contenido %}
+<article class="ficha ficha--{{ e.nivel|lower }}">
+  <p class="tarjeta__meta">
+    <span class="etiqueta etiqueta--{{ e.nivel|lower }}">[{{ e.etiqueta }}]</span>
+    <span>{{ e.categoria_nombre }}</span>
+    <span class="chip">{{ e.estado_nombre }}</span>
+  </p>
+  <h1>{{ e.titulo }}</h1>
+
+  <section>
+    <h2>¿Qué pasó?</h2>
+    <p>{{ e.que_paso }}</p>
+  </section>
+
+  <section>
+    <h2>¿Te afecta?</h2>
+    <ul>{% for linea in e.te_afecta %}<li>{{ linea }}</li>{% endfor %}</ul>
+  </section>
+
+  <section class="ficha__accion">
+    <h2>¿Qué hacer ahora?</h2>
+    <ol>{% for paso in e.que_hacer %}<li>{{ paso }}</li>{% endfor %}</ol>
+  </section>
+
+  <section>
+    <h2>Datos técnicos y fuente oficial</h2>
+    <dl class="datos">
+      {% if e.cve %}<dt>CVE</dt><dd class="mono">{{ e.cve }}</dd>{% endif %}
+      {% if e.tecnologias_afectadas %}<dt>Tecnología afectada</dt><dd>{{ e.tecnologias_afectadas }}</dd>{% endif %}
+      <dt>Explotación activa</dt><dd>{{ e.explotacion_activa }}</dd>
+      {% if e.origen == 'kev' %}<dt>Estado KEV</dt><dd>Incluida en el catálogo CISA KEV el {{ e.fecha_deteccion|fecha }}{% if e.fecha_limite %} · plazo federal de parche: {{ e.fecha_limite|fecha }}{% endif %}</dd>{% endif %}
+      {% if e.cvss is not none %}<dt>CVSS</dt><dd>{{ "%.1f"|format(e.cvss) }}</dd>{% endif %}
+      <dt>EPSS</dt><dd>{% if e.epss is not none %}{{ e.epss|porcentaje }} de probabilidad de explotación en 30 días (percentil {{ e.epss_percentil|porcentaje }}{% if e.epss_fecha %}, {{ e.epss_fecha|fecha }}{% endif %}){% else %}sin dato{% endif %}</dd>
+      {% if e.ransomware %}<dt>Ransomware</dt><dd>Uso conocido en campañas de ransomware</dd>{% endif %}
+      {% if e.fecha_parche %}<dt>Fecha de parche</dt><dd>{{ e.fecha_parche|fecha }}</dd>{% endif %}
+      <dt>Fuente primaria</dt><dd><a href="{{ e.fuente_oficial_url }}" rel="noopener noreferrer">{{ e.fuente_oficial_url }}</a></dd>
+    </dl>
+    {% if e.descripcion_tecnica %}
+    <details>
+      <summary>Descripción técnica original (inglés, CISA)</summary>
+      <p lang="en">{{ e.descripcion_tecnica }}</p>
+      {% if e.accion_fuente %}<p lang="en"><strong>Required action:</strong> {{ e.accion_fuente }}</p>{% endif %}
+    </details>
+    {% endif %}
+    {% if e.referencias %}
+    <h3>Referencias</h3>
+    <ul class="refs">{% for r in e.referencias %}<li><a href="{{ r }}" rel="noopener noreferrer">{{ r }}</a></li>{% endfor %}</ul>
+    {% endif %}
+  </section>
+  <p class="meta">Detectada: {{ e.fecha_deteccion|fecha }} · Última actualización de la ficha: {{ e.actualizado_en|fecha }} · ID {{ e.id_evento }}</p>
+</article>
+{% endblock %}

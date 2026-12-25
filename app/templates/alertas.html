@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "_macros.html" import tarjeta %}
+{% block titulo %}Alertas · Portal Abierto de Ciberseguridad{% endblock %}
+{% block contenido %}
+<h1>Alertas</h1>
+<form class="filtros" method="get" action="/alertas" role="search">
+  <label>Buscar <input type="search" name="q" value="{{ q }}" maxlength="100" placeholder="CVE, producto o fabricante"></label>
+  <label>Nivel
+    <select name="nivel">
+      <option value="">Todos</option>
+      {% for n in NIVELES %}<option value="{{ n }}" {% if n == nivel %}selected{% endif %}>{{ ETIQUETAS_NIVEL[n] }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Tecnología
+    <select name="categoria">
+      <option value="">Todas</option>
+      {% for c in CATEGORIAS %}<option value="{{ c.clave }}" {% if c.clave == categoria %}selected{% endif %}>{{ c.nombre }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Fuente
+    <select name="origen">
+      <option value="">Todas</option>
+      {% for k, v in ORIGENES_ETIQUETA.items() %}<option value="{{ k }}" {% if k == origen %}selected{% endif %}>{{ v }}</option>{% endfor %}
+    </select>
+  </label>
+  <button class="boton" type="submit">Filtrar</button>
+</form>
+<p class="meta">{{ total }} resultado{{ "s" if total != 1 }}</p>
+{% if eventos %}
+<div class="grilla">{% for e in eventos %}{{ tarjeta(e) }}{% endfor %}</div>
+{% else %}<p class="vacio">No encontramos alertas con esos filtros.</p>{% endif %}
+{% if paginas > 1 %}
+<nav class="paginacion" aria-label="Paginación">
+  {% set base = "/alertas?q=" ~ (q|urlencode) ~ "&nivel=" ~ nivel ~ "&categoria=" ~ categoria ~ "&origen=" ~ origen %}
+  {% if pagina > 1 %}<a class="boton boton--secundario" href="{{ base }}&pagina={{ pagina - 1 }}">← Anterior</a>{% endif %}
+  <span>Página {{ pagina }} de {{ paginas }}</span>
+  {% if pagina < paginas %}<a class="boton boton--secundario" href="{{ base }}&pagina={{ pagina + 1 }}">Siguiente →</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}
