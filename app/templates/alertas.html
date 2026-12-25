@@ -2,7 +2,10 @@
 {% from "_macros.html" import tarjeta %}
 {% block titulo %}Alertas · Portal Abierto de Ciberseguridad{% endblock %}
 {% block contenido %}
-<h1>Alertas</h1>
+<div class="encabezado-flex">
+  <h1>Alertas</h1>
+  <a class="boton boton--secundario" href="/api/v1/stix">Exportar STIX 2.1 (OpenCTI)</a>
+</div>
 <form class="filtros" method="get" action="/alertas" role="search">
   <label>Buscar <input type="search" name="q" value="{{ q }}" maxlength="100" placeholder="CVE, producto o fabricante"></label>
   <label>Nivel

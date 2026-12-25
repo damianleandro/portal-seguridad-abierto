@@ -27,7 +27,7 @@
   <section>
     <h2>Datos técnicos y fuente oficial</h2>
     <dl class="datos">
-      {% if e.cve %}<dt>CVE</dt><dd class="mono">{{ e.cve }}</dd>{% endif %}
+      {% if e.cve %}<dt>CVE</dt><dd class="mono">{{ e.cve }} · <a href="https://vulnerability.circl.lu/vuln/{{ e.cve }}" rel="noopener noreferrer">Vulnerability-Lookup</a> · <a href="/api/v1/cve/{{ e.cve }}">API JSON</a></dd>{% endif %}
       {% if e.tecnologias_afectadas %}<dt>Tecnología afectada</dt><dd>{{ e.tecnologias_afectadas }}</dd>{% endif %}
       <dt>Explotación activa</dt><dd>{{ e.explotacion_activa }}</dd>
       {% if e.origen == 'kev' %}<dt>Estado KEV</dt><dd>Incluida en el catálogo CISA KEV el {{ e.fecha_deteccion|fecha }}{% if e.fecha_limite %} · plazo federal de parche: {{ e.fecha_limite|fecha }}{% endif %}</dd>{% endif %}

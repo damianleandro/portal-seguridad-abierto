@@ -20,9 +20,9 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
-from . import analisis, autoauditoria, config, db, graficos
+from . import analisis, autoauditoria, config, db, graficos, stix
 from .clasificacion import CATEGORIAS, CATEGORIAS_POR_CLAVE, ETIQUETAS_NIVEL, NIVELES, calcular_nivel
-from .ecosistema import ECOSISTEMA
+from .ecosistema import ECOSISTEMA, TOP_10_REPOS
 from .fichas import url_segura
 from .fuentes import FUENTES_PRIMARIAS
 from .ingesta import actualizar_feeds, ahora_iso
@@ -342,7 +342,7 @@ def resumen_semanal(request: Request, conn: sqlite3.Connection = Depends(get_con
 
 @app.get("/ecosistema", response_class=HTMLResponse)
 def pagina_ecosistema(request: Request):
-    return templates.TemplateResponse(request, "ecosistema.html", {"ecosistema": ECOSISTEMA})
+    return templates.TemplateResponse(request, "ecosistema.html", {"top10": TOP_10_REPOS, "ecosistema": ECOSISTEMA})
 
 
 @app.get("/fuentes", response_class=HTMLResponse)
@@ -411,7 +411,27 @@ def api_v1_deepweb(q: str = Query("", max_length=100), pais: str = "", grupo: st
 
 @app.get("/api/v1/fuentes", tags=["Sistema"])
 def api_v1_fuentes():
-    return {"fuentes_primarias": FUENTES_PRIMARIAS, "ecosistema_github": ECOSISTEMA}
+    return {"fuentes_primarias": FUENTES_PRIMARIAS, "top_10_github": TOP_10_REPOS, "ecosistema_github": ECOSISTEMA}
+
+
+@app.get("/api/v1/stix", tags=["Inteligencia CTI"])
+def api_v1_stix(limite: int = Query(100, ge=1, le=300), conn: sqlite3.Connection = Depends(get_conn)):
+    """Exporta un Bundle STIX 2.1 listo para importar en OpenCTI o MISP."""
+    bundle = stix.exportar_stix_bundle(conn, limite=limite)
+    return JSONResponse(
+        bundle,
+        media_type="application/stix+json;version=2.1",
+        headers={"Content-Disposition": 'inline; filename="seguridad-abierta-stix21.json"'},
+    )
+
+
+@app.get("/api/v1/cve/{cve}", tags=["Inteligencia CTI"])
+def api_v1_cve(cve: str, conn: sqlite3.Connection = Depends(get_conn)):
+    """Consulta un CVE combinando KEV/EUVD/EPSS locales con CIRCL Vulnerability-Lookup."""
+    try:
+        return stix.consultar_cve_enriquecido(conn, cve)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
 
 
 @app.get("/api/alertas", tags=["Alertas"])

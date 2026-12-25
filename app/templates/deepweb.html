@@ -1,8 +1,13 @@
 {% extends "base.html" %}
 {% block titulo %}Observatorio Deep Web y Filtraciones · Seguridad Abierta{% endblock %}
 {% block contenido %}
-<span class="kicker">OBSERVATORIO DEFENSIVO</span>
-<h1>Deep Web y Filtraciones de Datos</h1>
+<div class="encabezado-flex">
+  <div>
+    <span class="kicker">OBSERVATORIO DEFENSIVO</span>
+    <h1>Deep Web y Filtraciones de Datos</h1>
+  </div>
+  <a class="boton boton--secundario" href="/api/v1/stix">Exportar STIX 2.1 (OpenCTI)</a>
+</div>
 <p class="seccion__ayuda">Seguimiento legal de brechas confirmadas (<a href="https://haveibeenpwned.com/" rel="noopener">HIBP, CC BY 4.0</a> — {{ total_hibp }} brechas indexadas)
   y reclamos recientes en sitios de extorsión ransomware (<a href="https://www.ransomware.live/" rel="noopener">Ransomware.live</a>).
   <strong>No alojamos ni enlazamos datos robados.</strong></p>

@@ -1,13 +1,89 @@
 {% extends "base.html" %}
-{% block titulo %}Ecosistema Open Source · Portal Abierto de Ciberseguridad{% endblock %}
+{% block titulo %}Top 10 y Ecosistema Open Source · Seguridad Abierta{% endblock %}
 {% block contenido %}
-<h1>Ecosistema Open Source conectado</h1>
-<p class="seccion__ayuda">Repositorios de GitHub verificados, con licencias abiertas claras, mantenimiento activo y alta adopción comunitaria
-  que amplían las capacidades de inteligencia de amenazas, deep web, autoauditoría y gestión de hallazgos.</p>
+<div class="encabezado-flex">
+  <div>
+    <span class="kicker">STACK OPEN SOURCE VERIFICADO</span>
+    <h1>Top 10 repositorios clave de ciberseguridad</h1>
+    <p class="seccion__ayuda">Los 10 proyectos open source más sólidos y actuales por función práctica, verificados vía API oficial de GitHub,
+      junto con los conectores activos de este portal.</p>
+  </div>
+  <div class="acciones-fila">
+    <a class="boton" href="/api/v1/stix">Exportar STIX 2.1 (OpenCTI)</a>
+    <a class="boton boton--secundario" href="/autoauditoria">Ir a Autoauditoría</a>
+  </div>
+</div>
+
+<p class="aviso aviso--importante">
+  <strong>Uso responsable obligatorio:</strong> empleá las herramientas activas
+  (<code>nuclei-templates</code>, <code>strix</code>, <code>shannon</code> y <code>ARTEX</code>)
+  <strong>únicamente sobre infraestructura propia, entornos de prueba (staging) o con autorización explícita por escrito</strong>.
+</p>
+
+<section class="panel">
+  <h2>Top 10 ordenado por función práctica</h2>
+  <div class="tabla-scroll">
+  <table class="tabla">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Repositorio</th>
+        <th>Función principal</th>
+        <th>Tracción / Stack</th>
+        <th>Integración en el portal</th>
+        <th>Cómo aplicarlo</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for r in top10 %}
+      <tr>
+        <td><strong>{{ r.orden }}</strong></td>
+        <td class="mono">
+          <a href="{{ r.url }}" rel="noopener noreferrer">{{ r.nombre }}</a><br>
+          <span class="meta">{{ r.licencia }}</span>
+          {% if r.activo %}<br><span class="chip chip--alerta">Herramienta activa · Solo autorizado</span>{% endif %}
+        </td>
+        <td><strong>{{ r.funcion }}</strong></td>
+        <td>{{ r.estrellas }}<br><span class="meta">{{ r.stack }}</span></td>
+        <td><span class="chip chip--ok">{{ r.estado }}</span></td>
+        <td>{{ r.como_aplicarlo }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Orquestación práctica en pipelines (CI/CD, Staging y Blue Team)</h2>
+  <div class="grilla grilla--dos">
+    <article class="tarjeta tarjeta--informativo">
+      <h3 class="tarjeta__titulo">1. Inteligencia CTI y correlación (#1 y #2)</h3>
+      <p class="tarjeta__resumen">Consumí nuestro bundle <strong>STIX 2.1</strong> directamente en <code>OpenCTI-Platform/opencti</code> y consultá CVEs enriquecidos contra <code>vulnerability-lookup</code>.</p>
+      <p class="tarjeta__datos"><a href="/api/v1/stix">/api/v1/stix</a> · <a href="/api/v1/cve/CVE-2021-44228">/api/v1/cve/{cve}</a></p>
+    </article>
+    <article class="tarjeta tarjeta--informativo">
+      <h3 class="tarjeta__titulo">2. SCA, secretos y consola central (#3, #4 y #5)</h3>
+      <p class="tarjeta__resumen">Ejecutá <code>osv-scanner</code> y <code>nuclei-templates</code> sobre activos propios, importá sus reportes en <code>/analisis</code> y exportá el consolidado a <strong>DefectDojo</strong>.</p>
+      <p class="tarjeta__datos"><a href="/analisis">/analisis</a> · <a href="/autoauditoria#sec-codigo">OSV en vivo</a></p>
+    </article>
+    <article class="tarjeta tarjeta--actualizar_pronto">
+      <h3 class="tarjeta__titulo">3. Auditoría IA y pentesting controlado (#6, #7, #8 y #9)</h3>
+      <p class="tarjeta__resumen">Usá <code>cloudflare/security-audit-skill</code> para revisión multi-fase de código y <code>strix</code> / <code>shannon</code> / <code>ARTEX</code> exclusivamente en <strong>staging aislado</strong> con validación PoC; importá los hallazgos vía <strong>SARIF 2.1.0</strong>.</p>
+      <p class="tarjeta__datos"><span class="chip chip--alerta">Solo staging / autorizado</span></p>
+    </article>
+    <article class="tarjeta tarjeta--actuar_hoy">
+      <h3 class="tarjeta__titulo">4. Defensa contra agentes IA analizadores (#10)</h3>
+      <p class="tarjeta__resumen">Aplicá <code>qybaihe/bla</code> (MCP + CLI) como capa Blue Team para endurecer aplicaciones JS/TS, Electron, WASM, Python, SQLite, Android DEX y modelos locales frente a ingeniería inversa automatizada.</p>
+      <p class="tarjeta__datos"><a href="https://github.com/qybaihe/bla" rel="noopener noreferrer">qybaihe/bla →</a></p>
+    </article>
+  </div>
+</section>
 
 {% for bloque in ecosistema %}
 <section class="panel">
   <h2>{{ bloque.categoria }}</h2>
+  <div class="tabla-scroll">
   <table class="tabla">
     <thead><tr><th>Repositorio</th><th>Adopción</th><th>Licencia</th><th>Integración</th><th>Rol en el portal</th></tr></thead>
     <tbody>
@@ -22,6 +98,7 @@
     {% endfor %}
     </tbody>
   </table>
+  </div>
 </section>
 {% endfor %}
 {% endblock %}

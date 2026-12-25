@@ -27,7 +27,14 @@ def test_paginas_publicas(app_client, cliente_http):
     assert app_client.get("/sw.js").status_code == 200
     assert app_client.get("/api/v1/resumen").json()["total_alertas"] == 2
     assert app_client.get("/api/v1/deepweb").status_code == 200
-    assert len(app_client.get("/api/v1/fuentes").json()["fuentes_primarias"]) >= 8
+    fuentes = app_client.get("/api/v1/fuentes").json()
+    assert len(fuentes["fuentes_primarias"]) >= 8 and len(fuentes["top_10_github"]) == 10
+    stix_r = app_client.get("/api/v1/stix")
+    assert stix_r.status_code == 200 and stix_r.json()["type"] == "bundle"
+    tipos_stix = {o["type"] for o in stix_r.json()["objects"]}
+    assert {"identity", "vulnerability"}.issubset(tipos_stix)
+    assert app_client.get("/api/v1/cve/INVALIDO").status_code == 422
+    assert "BaaRai/ARTEX" in app_client.get("/ecosistema").text and "qybaihe/bla" in app_client.get("/ecosistema").text
     assert app_client.post("/api/autoauditoria/cabeceras", json={"url": "https://ejemplo.org", "autorizado": False}).status_code == 422
     r = app_client.get("/alertas/kev-CVE-2026-0001")
     assert r.status_code == 200 and "¿Qué hacer ahora?" in r.text
