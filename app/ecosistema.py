@@ -111,7 +111,7 @@ TOP_10_REPOS: list[dict] = [
         "licencia": "AGPL-3.0",
         "stack": "Go + Next.js + PostgreSQL",
         "activo": True,
-        "estado": "Guía sandbox + evidencia trazable",
+        "estado": "Laboratorio + importador (/verificacion#sec-artex + /analisis)",
         "como_aplicarlo": "Ejecutar auditorías controladas en sandboxes efímeros con grafo de activos y proxy MITM grabador como evidencia.",
     },
     {

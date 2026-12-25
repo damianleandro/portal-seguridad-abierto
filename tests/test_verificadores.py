@@ -58,3 +58,24 @@ def test_orquestador_cli(tmp_path: Path):
     assert (salida / "informe_verificacion.md").exists()
     assert (salida / "resultados.sarif.json").exists()
     assert (salida / "defectdojo_findings.json").exists()
+
+
+def test_artex_lab_y_reporte(app_client):
+    assert app_client.post("/api/v1/verificar/artex-lab", json={"entorno": "juice_shop", "autorizado": False}).status_code == 422
+    r_lab = app_client.post("/api/v1/verificar/artex-lab", json={"entorno": "juice_shop", "autorizado": True})
+    assert r_lab.status_code == 200
+    assert "127.0.0.1:3000" in r_lab.json()["comandos"]
+    assert r_lab.json()["scope_json"]["frenos"]["human_in_the_loop_approval"] is True
+
+    rep = json.dumps({"findings": [{
+        "id": "ARTEX-001", "title": "IDOR pedidos", "severity": "high", "cwe": "CWE-639",
+        "asset": "http://127.0.0.1:3000/api/orders/42",
+        "summary": "Con Authorization: Bearer secreto_jwt_123 y Cookie: sid=xyz",
+        "remediation": "Validar propiedad del recurso.",
+    }]})
+    r_rep = app_client.post("/api/v1/verificar/artex-reporte", json={"contenido": rep})
+    assert r_rep.status_code == 200
+    body = r_rep.json()
+    assert body["total"] == 1 and len(body["defectdojo"]["findings"]) == 1
+    assert "secreto_jwt_123" not in json.dumps(body) and "sid=xyz" not in json.dumps(body)
+

@@ -20,7 +20,7 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-HERRAMIENTAS = ("osv-scanner", "gitleaks", "nuclei", "trivy", "trufflehog", "semgrep", "sarif")
+HERRAMIENTAS = ("osv-scanner", "gitleaks", "nuclei", "trivy", "trufflehog", "semgrep", "sarif", "artex")
 ESTADOS = ("nuevo", "en_revisión", "parcheado", "falso_positivo")
 SEVERIDADES = ("CRÍTICA", "ALTA", "MEDIA", "BAJA", "DESCONOCIDA")
 
@@ -302,6 +302,45 @@ def parsear_sarif(data: dict) -> list[Hallazgo]:
     return hallazgos
 
 
+# ---------------------------------------------------------------- ARTEX (BaaRai/ARTEX)
+def _redactar_evidencia(texto: str) -> str:
+    import re
+    texto = re.sub(
+        r"(?i)\b(Authorization|Cookie|Set-Cookie|X-Api-Key)\s*[:=]\s*(?:Bearer\s+|Basic\s+)?[^\s;,\n]+",
+        r"\1: [OMITIDO]",
+        texto,
+    )
+    return re.sub(r"(?i)\bBearer\s+[^\s;,\n]+", "Bearer [OMITIDO]", texto)
+
+
+def parsear_artex(data: dict | list) -> list[Hallazgo]:
+    filas = data.get("findings") if isinstance(data, dict) else data
+    if not isinstance(filas, list):
+        raise ReporteInvalido("No parece un reporte JSON de ARTEX (se esperaba lista o clave 'findings').")
+    hallazgos: list[Hallazgo] = []
+    for f in filas:
+        if not isinstance(f, dict) or not (f.get("title") or f.get("name") or f.get("id")):
+            raise ReporteInvalido("Entrada de ARTEX sin 'title', 'name' o 'id'.")
+        titulo = str(f.get("title") or f.get("name") or f.get("id")).strip()
+        regla = str(f.get("cve") or f.get("cwe") or f.get("rule_id") or f.get("id") or titulo[:40]).strip()
+        destino = str(f.get("asset") or f.get("target") or f.get("url") or f.get("endpoint") or "sandbox").strip()
+        resumen_raw = str(f.get("summary") or f.get("description") or f.get("evidence") or titulo)
+        evidencia = _recortar(f"{titulo} en {destino} — {_redactar_evidencia(resumen_raw)}")
+        remediacion = _recortar(
+            str(f.get("remediation") or f.get("recommendation") or "Aplicar la mitigación recomendada y re-ejecutar el retest en ARTEX."),
+            500,
+        )
+        hallazgos.append(Hallazgo(
+            herramienta="artex",
+            cve_o_regla=regla,
+            severidad=severidad_desde_texto(f.get("severity")),
+            evidencia_resumida=evidencia,
+            remediacion=remediacion,
+            clave_dedupe=f"{f.get('id') or regla}|{destino}|{titulo}",
+        ))
+    return hallazgos
+
+
 def parsear(herramienta: str, crudo: bytes) -> list[Hallazgo]:
     if herramienta not in HERRAMIENTAS:
         raise ReporteInvalido(f"Herramienta no soportada: {herramienta}")
@@ -325,6 +364,8 @@ def parsear(herramienta: str, crudo: bytes) -> list[Hallazgo]:
         return parsear_trivy(data)
     if herramienta == "sarif":
         return parsear_sarif(data)
+    if herramienta == "artex":
+        return parsear_artex(data)
     return parsear_semgrep(data)
 
 

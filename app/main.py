@@ -475,6 +475,56 @@ def api_generar_pipeline(body: SolicitudPipeline):
     return {"yaml": verificadores.generar_pipeline_ci(body.stack, body.herramientas)}
 
 
+class SolicitudArtexLab(BaseModel):
+    entorno: str = Field("juice_shop", pattern="^(juice_shop|staging)$")
+    objetivo_staging: str = Field("", max_length=250)
+    aprobacion_humana: bool = True
+    autorizado: bool = False
+
+
+@app.post("/api/v1/verificar/artex-lab", tags=["Verificación Defensiva"])
+def api_artex_lab(body: SolicitudArtexLab):
+    """Genera configuración de sandbox local y reglas de scope/frenos para probar BaaRai/ARTEX de forma segura."""
+    if not body.autorizado:
+        raise HTTPException(422, "Debés confirmar que la prueba se ejecutará solo en laboratorio local o staging autorizado.")
+    try:
+        return verificadores.generar_lab_artex(body.entorno, body.objetivo_staging, body.aprobacion_humana)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+
+
+class SolicitudArtexReporte(BaseModel):
+    contenido: str = Field(..., min_length=2, max_length=120_000)
+
+
+@app.post("/api/v1/verificar/artex-reporte", tags=["Verificación Defensiva"])
+def api_artex_reporte(body: SolicitudArtexReporte):
+    """Valida, redacta evidencias sensibles y normaliza un reporte JSON de ARTEX a DefectDojo y SARIF."""
+    try:
+        hallazgos = analisis.parsear("artex", body.contenido.encode("utf-8"))
+    except analisis.ReporteInvalido as exc:
+        raise HTTPException(422, str(exc))
+    filas_dd = [
+        {
+            "activo": "sandbox-artex",
+            "herramienta": h.herramienta,
+            "cve_o_regla": h.cve_o_regla,
+            "severidad": h.severidad,
+            "evidencia_resumida": h.evidencia_resumida,
+            "remediacion": h.remediacion,
+            "estado": "nuevo",
+            "primera_vez": date.today().isoformat(),
+            "huella": h.clave_dedupe,
+        }
+        for h in hallazgos
+    ]
+    return {
+        "total": len(hallazgos),
+        "hallazgos": [h.__dict__ for h in hallazgos],
+        "defectdojo": analisis.exportar_defectdojo(filas_dd),
+    }
+
+
 @app.get("/api/alertas", tags=["Alertas"])
 def api_alertas(q: str = Query("", max_length=100), nivel: str = "", categoria: str = "", origen: str = "",
                 pagina: int = Query(1, ge=1, le=10_000), por_pagina: int = Query(50, ge=1, le=200),

@@ -307,3 +307,53 @@ def generar_pipeline_ci(stack: str, herramientas: list[str]) -> str:
         + "\n\n".join(pasos)
         + "\n"
     )
+
+
+# ------------------------------------------------------------------ Laboratorio Sandbox ARTEX (BaaRai/ARTEX)
+def generar_lab_artex(entorno: str = "juice_shop", objetivo_staging: str = "", aprobacion_humana: bool = True) -> dict:
+    """Genera comandos oficiales y reglas de alcance seguro para probar ARTEX solo en sandbox local/staging."""
+    if entorno == "staging":
+        obj = (objetivo_staging or "").strip()
+        if not obj or not obj.startswith(("http://", "https://")):
+            raise ValueError("Para staging propio, indicá una URL válida (ej. https://staging.mi-empresa.local).")
+        allowlist = [obj]
+        comando_objetivo = f"# Usá tu entorno de staging autorizado ya desplegado en: {obj}"
+    else:
+        obj = "http://127.0.0.1:3000"
+        allowlist = ["127.0.0.1:3000", "host.docker.internal:3000"]
+        comando_objetivo = (
+            "# 1. Levantar objetivo local de práctica (OWASP Juice Shop atado SOLO a 127.0.0.1)\n"
+            "docker run -d --name juice-shop-sandbox -p 127.0.0.1:3000:3000 bkimminich/juice-shop:latest"
+        )
+
+    scope = {
+        "entorno": entorno,
+        "uso_responsable": "Exclusivamente laboratorio local o entorno staging propio con autorización escrita.",
+        "allowlist": allowlist,
+        "denylist": ["*.prod.*", "169.254.169.254", "metadata.google.internal"],
+        "frenos": {
+            "human_in_the_loop_approval": bool(aprobacion_humana),
+            "max_turns": 25,
+            "rate_limit_rps": 5,
+            "egress_proxy_enforced": True,
+        },
+    }
+    comandos = (
+        f"{comando_objetivo}\n\n"
+        "# 2. Clonar y compilar ARTEX oficial (BaaRai/ARTEX)\n"
+        "git clone https://github.com/BaaRai/ARTEX.git && cd ARTEX\n"
+        "cp .env.example .env   # configurar POSTGRES_PASSWORD, ARTEX_RUNNER_TOKEN y clave LLM o Ollama local\n"
+        "docker compose build artex artex-runner\n"
+        "docker compose --profile build-only build artex-worker artex-egress-proxy\n"
+        "docker compose up -d\n\n"
+        "# 3. Obtener el token inicial y abrir el panel local\n"
+        "docker compose logs artex | grep 'Setup token'\n"
+        "# Panel: http://localhost:8787  (aplicar las reglas de allowlist/frenos antes de crear la tarea)"
+    )
+    return {
+        "objetivo": obj,
+        "scope_json": scope,
+        "comandos": comandos,
+        "referencia": "BaaRai/ARTEX (https://github.com/BaaRai/ARTEX) · OWASP Juice Shop (https://owasp.org/www-project-juice-shop/)",
+    }
+

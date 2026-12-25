@@ -524,4 +524,65 @@
       }
     });
   }
+
+  // 13. Laboratorio Sandbox ARTEX
+  const formArtexLab = document.getElementById("form-artex-lab");
+  if (formArtexLab) {
+    formArtexLab.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const out = document.getElementById("artex-lab-result");
+      try {
+        const r = await fetch("/api/v1/verificar/artex-lab", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            entorno: document.getElementById("artex-entorno").value,
+            objetivo_staging: document.getElementById("artex-staging").value.trim(),
+            aprobacion_humana: document.getElementById("artex-hitl").checked,
+            autorizado: document.getElementById("artex-auth").checked,
+          }),
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || "No se pudo generar el laboratorio.");
+        out.className = "aviso aviso--ok";
+        out.innerHTML =
+          `<strong>Laboratorio listo para <code>${esc(data.objetivo)}</code></strong>` +
+          `<p><strong>Comandos Docker (local):</strong></p><pre><code>${esc(data.comandos)}</code></pre>` +
+          `<p><strong>Manifiesto de alcance y frenos (artex-scope-seguro.json):</strong></p>` +
+          `<pre><code>${esc(JSON.stringify(data.scope_json, null, 2))}</code></pre>` +
+          `<p class="meta">${esc(data.referencia)}</p>`;
+      } catch (err) {
+        out.className = "aviso aviso--importante";
+        out.textContent = err.message;
+      }
+    });
+  }
+
+  // 14. Validador de reporte JSON ARTEX
+  const formArtexRep = document.getElementById("form-artex-reporte");
+  if (formArtexRep) {
+    formArtexRep.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const out = document.getElementById("artex-rep-result");
+      try {
+        const r = await fetch("/api/v1/verificar/artex-reporte", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contenido: document.getElementById("artex-json").value }),
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || "Reporte ARTEX inválido.");
+        out.className = "aviso aviso--ok";
+        let html = `<strong>${data.total} hallazgo(s) normalizados (tokens/cookies redactados):</strong><ul>`;
+        for (const h of data.hallazgos) {
+          html += `<li><strong>[${esc(h.severidad)} · ${esc(h.cve_o_regla)}]</strong> ${esc(h.evidencia_resumida)}<br><em>Remediación:</em> ${esc(h.remediacion)}</li>`;
+        }
+        html += `</ul><details><summary>Ver JSON listo para DefectDojo</summary><pre><code>${esc(JSON.stringify(data.defectdojo, null, 2))}</code></pre></details>`;
+        out.innerHTML = html;
+      } catch (err) {
+        out.className = "aviso aviso--importante";
+        out.textContent = err.message;
+      }
+    });
+  }
 })();

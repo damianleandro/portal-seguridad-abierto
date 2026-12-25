@@ -99,4 +99,56 @@
   <div id="pipe-result" role="status" aria-live="polite"></div>
   <p class="meta">También podés ejecutar el orquestador local del repositorio: <code>python -m scripts.orquestar_verificacion --objetivo . --salida ./reportes_verificacion</code> (genera Markdown, SARIF 2.1.0 y DefectDojo JSON).</p>
 </section>
+
+<section id="sec-artex" class="bloque-seccion bloque-seccion--violeta">
+  <span class="kicker">SANDBOX CONTROLADO · BAARAI/ARTEX</span>
+  <h2>5. Probar e integrar ARTEX de forma segura</h2>
+  <p class="seccion__ayuda">
+    <a href="https://github.com/BaaRai/ARTEX" rel="noopener noreferrer">BaaRai/ARTEX</a> es un sistema autoalojado de pruebas de penetración asistidas por IA con proxy grabador y aprobaciones humanas.
+    <strong>Este portal nunca ejecuta ataques remotos:</strong> acá podés preparar un laboratorio 100 % local (con <em>OWASP Juice Shop</em> en <code>127.0.0.1</code>) y validar/normalizar los reportes JSON que exporte tu instancia de ARTEX.
+  </p>
+
+  <div class="dos-columnas">
+    <section class="panel">
+      <h3>A. Preparar laboratorio Sandbox ARTEX</h3>
+      <form id="form-artex-lab" class="formulario">
+        <label>Entorno de prueba
+          <select id="artex-entorno">
+            <option value="juice_shop">Laboratorio local (OWASP Juice Shop en 127.0.0.1:3000)</option>
+            <option value="staging">Entorno de staging propio autorizado</option>
+          </select>
+        </label>
+        <label>URL de staging (solo si elegís staging propio)
+          <input id="artex-staging" type="text" placeholder="https://staging.mi-empresa.local">
+        </label>
+        <label class="check ancho">
+          <input id="artex-hitl" type="checkbox" checked>
+          Activar freno de aprobación humana obligatoria (Human-in-the-Loop)
+        </label>
+        <label class="check ancho">
+          <input id="artex-auth" type="checkbox" required>
+          Confirmo que probaré ARTEX únicamente en mi laboratorio local o en infraestructura propia con autorización escrita.
+        </label>
+        <button class="boton" type="submit">Generar laboratorio y scope seguro</button>
+      </form>
+      <div id="artex-lab-result" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="panel">
+      <h3>B. Validar e importar reporte JSON de ARTEX</h3>
+      <p class="seccion__ayuda">Probá cómo el portal normaliza hallazgos de ARTEX, <strong>redacta automáticamente</strong> cabeceras sensibles (<code>Authorization</code>, <code>Cookie</code>) y genera salida lista para <strong>DefectDojo</strong>.</p>
+      <form id="form-artex-reporte" class="formulario">
+        <label class="ancho">Reporte JSON de ARTEX
+          <textarea id="artex-json" rows="6" required placeholder='{"findings":[{"id":"ARTEX-001","title":"...","severity":"high",...}]}'></textarea>
+        </label>
+        <div class="acciones-fila ancho">
+          <button class="boton" type="submit">Validar y normalizar</button>
+          <button class="boton boton--secundario" type="button" data-ejemplo-input="artex-json" data-ejemplo-valor='{"findings":[{"id":"ARTEX-001","title":"IDOR en endpoint de pedidos","severity":"high","cwe":"CWE-639","asset":"http://127.0.0.1:3000/api/orders/42","summary":"Respuesta expuesta con Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.ejemplo","remediation":"Validar que el pedido pertenezca al usuario autenticado antes de responder."}]}'>Cargar reporte de ejemplo</button>
+        </div>
+      </form>
+      <div id="artex-rep-result" role="status" aria-live="polite"></div>
+      <p class="meta">Para guardarlo en el tablero persistente, subí el mismo archivo en <a href="/analisis">/analisis</a> eligiendo herramienta <code>artex</code>.</p>
+    </section>
+  </div>
+</section>
 {% endblock %}
