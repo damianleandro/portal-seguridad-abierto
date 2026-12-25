@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block titulo %}Fuentes y Atribuciones · Portal Abierto de Ciberseguridad{% endblock %}
+{% block contenido %}
+<h1>Fuentes primarias y atribuciones</h1>
+<p class="seccion__ayuda">Por regla editorial, toda alerta, verificación o guía de este portal cita su fuente primaria verificable.
+  No publicamos rumores sin confirmación ni alojamos datos robados.</p>
+
+<section class="panel">
+  <h2>Catálogo de fuentes de datos y estándares</h2>
+  <div class="tabla-scroll">
+  <table class="tabla">
+    <thead><tr><th>Fuente</th><th>Organización</th><th>Licencia / Términos</th><th>Frecuencia</th><th>Uso en el portal</th></tr></thead>
+    <tbody>
+    {% for f in fuentes %}
+      <tr>
+        <td><strong><a href="{{ f.url }}" rel="noopener noreferrer">{{ f.nombre }}</a></strong><br><span class="meta">{{ f.tipo }}</span></td>
+        <td>{{ f.organizacion }}</td>
+        <td>{{ f.licencia }}</td>
+        <td>{{ f.frecuencia }}</td>
+        <td>{{ f.uso }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Atribución específica</h2>
+  <ul>
+    <li><strong>Have I Been Pwned (HIBP):</strong> los datos de brechas confirmadas y el servicio Pwned Passwords son provistos por <a href="https://haveibeenpwned.com/" rel="noopener noreferrer">Have I Been Pwned</a> bajo licencia <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer">CC BY 4.0</a>.</li>
+    <li><strong>Ransomware.live:</strong> monitoreo defensivo de sitios de extorsión provisto por la API pública de <a href="https://www.ransomware.live/" rel="noopener noreferrer">Ransomware.live</a>. Los reclamos de grupos ransomware constituyen inteligencia de amenazas y requieren verificación directa.</li>
+    <li><strong>Herramientas Open Source (GitHub):</strong> consultá todas las integraciones verificadas, estrellas y licencias en <a href="/ecosistema">Ecosistema Open Source →</a>.</li>
+  </ul>
+  <p class="meta">También disponible en formato estructurado para aplicaciones: <a href="/api/v1/fuentes">/api/v1/fuentes</a>.</p>
+</section>
+{% endblock %}

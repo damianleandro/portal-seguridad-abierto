@@ -15,10 +15,16 @@ def _cargar(cliente_http):
 def test_paginas_publicas(app_client, cliente_http):
     _cargar(cliente_http)
     for ruta in ("/", "/alertas?nivel=ACTUAR_HOY", "/deepweb", "/autoauditoria",
-                 "/concientizacion", "/resumen-semanal", "/ecosistema", "/metodologia"):
+                 "/concientizacion", "/resumen-semanal", "/ecosistema", "/fuentes", "/metodologia"):
         r = app_client.get(ruta)
         assert r.status_code == 200, f"Falló {ruta}"
         assert "Content-Security-Policy" in r.headers
+    assert app_client.get("/manifest.webmanifest").status_code == 200
+    assert app_client.get("/sw.js").status_code == 200
+    assert app_client.get("/api/v1/resumen").json()["total_alertas"] == 2
+    assert app_client.get("/api/v1/deepweb").status_code == 200
+    assert len(app_client.get("/api/v1/fuentes").json()["fuentes_primarias"]) >= 8
+    assert app_client.post("/api/autoauditoria/cabeceras", json={"url": "https://ejemplo.org", "autorizado": False}).status_code == 422
     r = app_client.get("/alertas/kev-CVE-2026-0001")
     assert r.status_code == 200 and "¿Qué hacer ahora?" in r.text
     assert app_client.get("/alertas/no-existe").status_code == 404

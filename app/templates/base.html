@@ -2,19 +2,24 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block titulo %}Portal Abierto de Ciberseguridad{% endblock %}</title>
   <meta name="description" content="Autoauditoría, análisis de brechas y deep web, y concientización en ciberseguridad en español.">
+  <meta name="theme-color" content="#1f5fbf">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', path='icon.svg') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', path='icon.svg') }}">
   <link rel="stylesheet" href="{{ url_for('static', path='styles.css') }}">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f5fbf'/%3E%3Cpath d='M16 5l9 4v7c0 5.5-3.8 9.8-9 11-5.2-1.2-9-5.5-9-11V9l9-4z' fill='%23fff'/%3E%3C/svg%3E">
   <link rel="alternate" type="application/atom+xml" title="Alertas" href="/feed.xml">
 </head>
 <body>
   <a class="saltar" href="#contenido">Saltar al contenido</a>
   <header class="cabecera">
     <div class="contenedor cabecera__fila">
-      <a class="marca" href="/"><span class="marca__escudo" aria-hidden="true">◆</span> Portal Abierto de Ciberseguridad</a>
-      <nav aria-label="Principal">
+      <a class="marca" href="/"><span class="marca__escudo" aria-hidden="true">◆</span> Seguridad Abierta</a>
+      <nav aria-label="Principal" class="nav-escritorio">
         <ul class="nav">
           <li><a href="/">Inicio</a></li>
           <li><a href="/alertas">Alertas</a></li>
@@ -22,6 +27,7 @@
           <li><a href="/autoauditoria">Autoauditoría</a></li>
           <li><a href="/concientizacion">Concientización</a></li>
           <li><a href="/resumen-semanal">Resumen</a></li>
+          <li><a href="/fuentes">Fuentes</a></li>
           <li><a href="/ecosistema">Ecosistema</a></li>
         </ul>
       </nav>
@@ -33,16 +39,27 @@
   </main>
   <footer class="pie">
     <div class="contenedor">
-      <p>Fuentes primarias: <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" rel="noopener">CISA KEV</a>,
-        <a href="https://euvd.enisa.europa.eu/" rel="noopener">ENISA EUVD</a>,
-        <a href="https://www.first.org/epss/" rel="noopener">FIRST EPSS</a>,
-        <a href="https://haveibeenpwned.com/" rel="noopener">HIBP</a>,
-        <a href="https://www.ransomware.live/" rel="noopener">Ransomware.live</a> y
-        <a href="https://osv.dev/" rel="noopener">OSV.dev</a>.
-        Sin alarmismo: diferenciamos riesgo teórico de explotación activa.</p>
-      <p><a href="/metodologia">Metodología</a> · <a href="/feed.xml">Feed Atom</a> · <a href="/api/docs">API</a> · <a href="/admin">Área editorial</a> · <a href="/analisis">Análisis propios</a></p>
+      <p><strong>Fuentes citadas:</strong>
+        <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" rel="noopener">CISA KEV</a> ·
+        <a href="https://euvd.enisa.europa.eu/" rel="noopener">ENISA EUVD</a> ·
+        <a href="https://www.first.org/epss/" rel="noopener">FIRST EPSS</a> ·
+        <a href="https://nvd.nist.gov/" rel="noopener">NVD</a> ·
+        <a href="https://haveibeenpwned.com/" rel="noopener">HIBP (CC BY 4.0)</a> ·
+        <a href="https://www.ransomware.live/" rel="noopener">Ransomware.live</a> ·
+        <a href="https://osv.dev/" rel="noopener">OSV.dev</a> ·
+        <a href="https://owasp.org/www-project-secure-headers/" rel="noopener">OWASP</a> ·
+        <a href="https://dns.google/" rel="noopener">Google DoH</a>.
+      </p>
+      <p><a href="/fuentes">Todas las fuentes y licencias</a> · <a href="/metodologia">Metodología</a> · <a href="/feed.xml">Feed Atom</a> · <a href="/api/docs">API v1</a> · <a href="/admin">Editorial</a> · <a href="/analisis">Análisis propios</a></p>
     </div>
   </footer>
+  <nav class="barra-movil" aria-label="Navegación rápida móvil">
+    <a href="/">Inicio</a>
+    <a href="/alertas">Alertas</a>
+    <a href="/deepweb">Deep Web</a>
+    <a href="/autoauditoria">Auditar</a>
+    <a href="/concientizacion">Guías</a>
+  </nav>
   <script src="{{ url_for('static', path='portal.js') }}" defer></script>
 </body>
 </html>

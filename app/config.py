@@ -30,6 +30,10 @@ RANSOMWARE_LIVE_URL = os.environ.get(
     "https://api.ransomware.live/v2/recentvictims",
 )
 OSV_QUERYBATCH_URL = os.environ.get("PORTAL_OSV_URL", "https://api.osv.dev/v1/querybatch")
+DNS_DOH_URL = os.environ.get("PORTAL_DNS_DOH_URL", "https://dns.google/resolve")
+
+# CORS para escalar a app móvil / frontend desacoplado (lista separada por comas)
+CORS_ORIGINS = [o.strip() for o in os.environ.get("PORTAL_CORS_ORIGINS", "").split(",") if o.strip()]
 
 # Matriz de impacto: umbral a partir del cual EPSS se considera "alto" (probabilidad 0..1)
 EPSS_UMBRAL_ALTO = float(os.environ.get("PORTAL_EPSS_UMBRAL_ALTO", "0.1"))

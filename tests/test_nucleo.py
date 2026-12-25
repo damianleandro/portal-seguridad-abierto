@@ -136,3 +136,38 @@ def test_parsear_manifiestos_autoauditoria():
     assert pkg == [{"ecosystem": "npm", "name": "lodash", "version": "4.17.15"}]
     gm = autoauditoria.parsear_manifiesto("go_mod", "module x\nrequire (\n\tgithub.com/gin-gonic/gin v1.9.0\n)")
     assert gm == [{"ecosystem": "Go", "name": "github.com/gin-gonic/gin", "version": "v1.9.0"}]
+
+
+def test_sarif_cabeceras_y_correo():
+    import httpx
+    import pytest
+
+    sarif = {"runs": [{"tool": {"driver": {"name": "CodeQL", "rules": [{"id": "py/sql-injection", "help": {"text": "Usar consultas parametrizadas."}}]}},
+                       "results": [{"ruleId": "py/sql-injection", "level": "error", "message": {"text": "SQLi"},
+                                    "locations": [{"physicalLocation": {"artifactLocation": {"uri": "db.py"}, "region": {"startLine": 10}}}]}]}]}
+    h = analisis.parsear("sarif", json.dumps(sarif).encode())
+    assert len(h) == 1 and h[0].severidad == "ALTA" and "CodeQL" in h[0].evidencia_resumida
+
+    with pytest.raises(ValueError):
+        autoauditoria.validar_host_publico("localhost")
+
+    def fake_web(req: httpx.Request) -> httpx.Response:
+        if "dns.google" in str(req.url):
+            name = req.url.params.get("name", "")
+            if name.startswith("_dmarc."):
+                return httpx.Response(200, json={"Answer": [{"type": 16, "data": '"v=DMARC1; p=reject;"'}]})
+            return httpx.Response(200, json={"Answer": [{"type": 16, "data": '"v=spf1 include:_spf.example -all"'}]})
+        return httpx.Response(200, headers={
+            "Strict-Transport-Security": "max-age=31536000",
+            "Content-Security-Policy": "default-src 'self'",
+            "X-Content-Type-Options": "nosniff",
+            "X-Frame-Options": "DENY",
+            "Referrer-Policy": "strict-origin-when-cross-origin",
+        })
+
+    c = httpx.Client(transport=httpx.MockTransport(fake_web))
+    hdr = autoauditoria.auditar_cabeceras_http("https://ejemplo.org", client=c, validar_dns=False)
+    assert hdr["nota"] == "A+" and hdr["puntaje"] == 90
+    mail = autoauditoria.auditar_correo_dominio("ejemplo.org", client=c)
+    assert mail["nota"] == "A+" and mail["puntaje"] == 100
+

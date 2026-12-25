@@ -2,6 +2,16 @@
 (() => {
   "use strict";
 
+  // Registro PWA Service Worker
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    });
+  }
+
+  const btnPrint = document.getElementById("btn-imprimir");
+  if (btnPrint) btnPrint.addEventListener("click", () => window.print());
+
   async function sha1Hex(texto) {
     const bytes = new TextEncoder().encode(texto);
     const hash = await crypto.subtle.digest("SHA-1", bytes);
@@ -96,7 +106,7 @@
           for (const d of data.deepweb) {
             html += `<li><strong>${esc(d.victima)}</strong> — grupo <code>${esc(d.grupo)}</code> (${esc(d.fecha_ataque)}${d.pais ? ", " + esc(d.pais) : ""}) · <a href="${esc(d.url_referencia)}" rel="noopener noreferrer">Referencia</a></li>`;
           }
-          html += "</ul><p class='meta'>Nota: los reclamos de grupos ransomware son reportes de inteligencia de amenazas y requieren verificación directa.</p>";
+          html += "</ul><p class='meta'>Nota: los reclamos de grupos ransomware son reportes CTI y requieren verificación directa.</p>";
         }
         out.className = "aviso aviso--peligro";
         out.innerHTML = html;
@@ -107,7 +117,71 @@
     });
   }
 
-  // 3. Auditoría de dependencias en vivo (OSV.dev)
+  // 3. Inspector pasivo de cabeceras HTTP/TLS (OWASP)
+  const formHdr = document.getElementById("form-cabeceras");
+  if (formHdr) {
+    formHdr.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const url = document.getElementById("hdr-input").value.trim();
+      const autorizado = document.getElementById("hdr-auth").checked;
+      const out = document.getElementById("hdr-result");
+      out.className = "aviso";
+      out.textContent = "Consultando cabeceras HTTPS de forma pasiva…";
+      try {
+        const r = await fetch("/api/autoauditoria/cabeceras", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url, autorizado }),
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || "No se pudo revisar el dominio.");
+        const cls = data.puntaje >= 80 ? "aviso aviso--ok" : data.puntaje >= 50 ? "aviso aviso--importante" : "aviso aviso--peligro";
+        let html = `<strong>Nota ${esc(data.nota)} (${data.puntaje}/100)</strong> en <code>${esc(data.url)}</code> (HTTP ${data.status_code})<ul>`;
+        for (const c of data.cabeceras) {
+          html += `<li><strong>${c.presente ? "✓" : "✗"} ${esc(c.cabecera)}:</strong> ${
+            c.presente ? `<code>${esc(c.valor)}</code>` : esc(c.recomendacion)
+          }</li>`;
+        }
+        html += `</ul><p class="meta">Fuente: ${esc(data.fuente)}</p>`;
+        out.className = cls;
+        out.innerHTML = html;
+      } catch (err) {
+        out.className = "aviso aviso--importante";
+        out.textContent = err.message;
+      }
+    });
+  }
+
+  // 4. Revisor pasivo de correo (SPF y DMARC vía DoH)
+  const formMail = document.getElementById("form-correo");
+  if (formMail) {
+    formMail.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const dominio = document.getElementById("mail-input").value.trim();
+      const out = document.getElementById("mail-result");
+      out.className = "aviso";
+      out.textContent = "Consultando registros SPF y DMARC vía DNS-over-HTTPS…";
+      try {
+        const r = await fetch(`/api/autoauditoria/correo-dominio?dominio=${encodeURIComponent(dominio)}`);
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || "No se pudo consultar el dominio.");
+        const cls = data.puntaje >= 80 ? "aviso aviso--ok" : data.puntaje >= 50 ? "aviso aviso--importante" : "aviso aviso--peligro";
+        out.className = cls;
+        out.innerHTML =
+          `<strong>Nota ${esc(data.nota)} (${data.puntaje}/100) para <code>${esc(data.dominio)}</code></strong><ul>` +
+          `<li><strong>SPF (${esc(data.spf.estado)}):</strong> ${esc(data.spf.recomendacion)}` +
+          (data.spf.registro ? `<br><code>${esc(data.spf.registro)}</code>` : "") + `</li>` +
+          `<li><strong>DMARC (${esc(data.dmarc.estado)}):</strong> ${esc(data.dmarc.recomendacion)}` +
+          (data.dmarc.registro ? `<br><code>${esc(data.dmarc.registro)}</code>` : "") + `</li>` +
+          `</ul><p class="meta">Fuente: ${esc(data.fuente)}</p>`;
+      } catch (err) {
+        out.className = "aviso aviso--importante";
+        out.textContent = err.message;
+      }
+    });
+  }
+
+  // 5. Auditoría de dependencias en vivo (OSV.dev)
   const formDeps = document.getElementById("form-deps");
   if (formDeps) {
     formDeps.addEventListener("submit", async (ev) => {
@@ -151,7 +225,33 @@
     });
   }
 
-  // 4. Autoevaluación de higiene digital (Personal / PyME)
+  // 6. Generador local de frases de paso (crypto.getRandomValues)
+  const btnGen = document.getElementById("btn-generar-clave");
+  if (btnGen) {
+    const DICC = [
+      "arbol", "brisa", "campo", "dado", "esfera", "faro", "grano", "hoja", "isla", "jardin",
+      "kilo", "lago", "monte", "nube", "olivo", "piedra", "queso", "rio", "selva", "tierra",
+      "uva", "valle", "yate", "zorro", "arena", "barco", "cielo", "duna", "estrella", "fuego",
+      "globo", "hielo", "invierno", "jazmin", "lince", "marea", "norte", "ocaso", "puente", "roca",
+      "sendero", "trigo", "viento", "cobre", "pluma", "torre", "farol", "cometa", "bosque", "coral",
+      "acero", "bruma", "canto", "delta", "eco", "flauta", "gema", "horno", "iman", "junco",
+      "lupa", "mapa", "nido", "onda", "perla", "rueda", "sello", "timon", "vela", "zapato",
+    ];
+    btnGen.addEventListener("click", () => {
+      const n = parseInt(document.getElementById("gen-palabras").value, 10) || 5;
+      const buf = new Uint32Array(n + 1);
+      crypto.getRandomValues(buf);
+      const palabras = [];
+      for (let i = 0; i < n; i++) palabras.push(DICC[buf[i] % DICC.length]);
+      const num = 10 + (buf[n] % 90);
+      const frase = `${palabras.join("-")}-${num}`;
+      const out = document.getElementById("gen-result");
+      out.className = "aviso aviso--ok";
+      out.innerHTML = `<strong>Frase generada localmente:</strong><br><code class="clave-gen">${esc(frase)}</code><br><span class="meta">Guardala en un gestor de contraseñas. Nunca se envía al servidor.</span>`;
+    });
+  }
+
+  // 7. Autoevaluación de higiene digital (Personal / PyME)
   const formEval = document.getElementById("form-higiene");
   if (formEval) {
     formEval.addEventListener("submit", (ev) => {
@@ -189,7 +289,7 @@
     });
   }
 
-  // 5. Mini-test de concientización (phishing / estafas)
+  // 8. Mini-test de concientización (phishing / estafas)
   const formQuiz = document.getElementById("form-phishing");
   if (formQuiz) {
     formQuiz.addEventListener("submit", (ev) => {

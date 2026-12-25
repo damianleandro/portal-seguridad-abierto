@@ -8,9 +8,11 @@
   <h3 class="tarjeta__titulo"><a href="/alertas/{{ e.id_evento|urlencode }}">{{ e.titulo }}</a></h3>
   <p class="tarjeta__resumen">{{ e.que_paso }}</p>
   <p class="tarjeta__datos">
+    <span class="chip" title="Fuente primaria">{{ e.origen_nombre }}</span>
     {% if e.cve %}<span class="mono">{{ e.cve }}</span>{% endif %}
+    {% if e.cvss is not none %}<span>CVSS {{ "%.1f"|format(e.cvss) }}</span>{% endif %}
     {% if e.epss is not none %}<span title="Probabilidad estimada de explotación en 30 días">EPSS {{ e.epss|porcentaje }}</span>{% endif %}
-    {% if e.ransomware %}<span class="chip chip--alerta">Usada en ransomware</span>{% endif %}
+    {% if e.ransomware %}<span class="chip chip--alerta">Ransomware</span>{% endif %}
   </p>
 </article>
 {%- endmacro %}

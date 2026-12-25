@@ -13,7 +13,8 @@ from urllib.parse import quote, urlparse
 from xml.sax.saxutils import escape
 
 from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -23,6 +24,7 @@ from . import analisis, autoauditoria, config, db
 from .clasificacion import CATEGORIAS, CATEGORIAS_POR_CLAVE, ETIQUETAS_NIVEL, NIVELES, calcular_nivel
 from .ecosistema import ECOSISTEMA
 from .fichas import url_segura
+from .fuentes import FUENTES_PRIMARIAS
 from .ingesta import actualizar_feeds, ahora_iso
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -39,8 +41,15 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="Portal Abierto de Ciberseguridad", version="0.2.0",
+app = FastAPI(title="Portal Abierto de Ciberseguridad", version="0.3.0",
               docs_url="/api/docs", redoc_url=None, lifespan=lifespan)
+if config.CORS_ORIGINS:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=config.CORS_ORIGINS,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type"],
+    )
 app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=APP_DIR / "templates")
 seguridad_basica = HTTPBasic(auto_error=False)
@@ -141,7 +150,7 @@ async def cabeceras_seguridad(request: Request, call_next):
         resp.headers.setdefault(
             "Content-Security-Policy",
             "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
-            "frame-ancestors 'none'; form-action 'self'; base-uri 'self'",
+            "worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'",
         )
     return resp
 
@@ -294,13 +303,76 @@ def pagina_ecosistema(request: Request):
     return templates.TemplateResponse(request, "ecosistema.html", {"ecosistema": ECOSISTEMA})
 
 
+@app.get("/fuentes", response_class=HTMLResponse)
+def pagina_fuentes(request: Request):
+    return templates.TemplateResponse(request, "fuentes.html", {"fuentes": FUENTES_PRIMARIAS})
+
+
 @app.get("/metodologia", response_class=HTMLResponse)
 def metodologia(request: Request):
     return templates.TemplateResponse(request, "metodologia.html", {"cvss": config.CVSS_UMBRAL_GRAVE})
 
 
-# ------------------------------------------------------------------ API pública y Autoauditoría
-@app.get("/api/alertas")
+@app.get("/manifest.webmanifest")
+def manifest_pwa():
+    return FileResponse(APP_DIR / "static" / "manifest.webmanifest", media_type="application/manifest+json")
+
+
+@app.get("/sw.js")
+def service_worker():
+    return FileResponse(APP_DIR / "static" / "sw.js", media_type="application/javascript",
+                        headers={"Service-Worker-Allowed": "/"})
+
+
+# ------------------------------------------------------------------ API pública (v1) y Autoauditoría
+@app.get("/api/v1/resumen", tags=["Sistema"])
+def api_v1_resumen(conn: sqlite3.Connection = Depends(get_conn)):
+    desde = (date.today() - timedelta(days=config.DIAS_RECIENTE)).isoformat()
+    conteos = {n: 0 for n in NIVELES}
+    for fila in conn.execute(
+        "SELECT nivel, COUNT(*) c FROM eventos WHERE publicado=1 AND fecha_deteccion >= ? GROUP BY nivel", (desde,)
+    ):
+        conteos[fila["nivel"]] = fila["c"]
+    ing = ultima_ingesta(conn)
+    return {
+        "dias_ventana": config.DIAS_RECIENTE,
+        "conteos_recientes": conteos,
+        "total_alertas": conn.execute("SELECT COUNT(*) FROM eventos WHERE publicado=1").fetchone()[0],
+        "total_deepweb": conn.execute("SELECT COUNT(*) FROM brechas_deepweb").fetchone()[0],
+        "ultima_ingesta": ing["finalizado_en"] if ing else None,
+        "fuentes_citadas": len(FUENTES_PRIMARIAS),
+    }
+
+
+@app.get("/api/v1/deepweb", tags=["Deep Web"])
+def api_v1_deepweb(q: str = Query("", max_length=100), pais: str = "", grupo: str = "",
+                   limite: int = Query(50, ge=1, le=200), conn: sqlite3.Connection = Depends(get_conn)):
+    where, params = [], []
+    if q.strip():
+        where.append("(victima LIKE ? OR COALESCE(dominio,'') LIKE ? OR COALESCE(sector,'') LIKE ? OR grupo LIKE ?)")
+        params += [f"%{q.strip()}%"] * 4
+    if pais == "HISPANO":
+        where.append(f"pais IN ({','.join('?' * len(PAISES_HISPANO))})")
+        params.extend(PAISES_HISPANO)
+    elif pais:
+        where.append("pais = ?")
+        params.append(pais.upper())
+    if grupo:
+        where.append("grupo = ?")
+        params.append(grupo)
+    clausula = ("WHERE " + " AND ".join(where)) if where else ""
+    filas = [dict(r) for r in conn.execute(
+        f"SELECT * FROM brechas_deepweb {clausula} ORDER BY fecha_deteccion DESC LIMIT ?", params + [limite]
+    ).fetchall()]
+    return {"fuente": "Ransomware.live (https://www.ransomware.live/)", "total": len(filas), "registros": filas}
+
+
+@app.get("/api/v1/fuentes", tags=["Sistema"])
+def api_v1_fuentes():
+    return {"fuentes_primarias": FUENTES_PRIMARIAS, "ecosistema_github": ECOSISTEMA}
+
+
+@app.get("/api/alertas", tags=["Alertas"])
 def api_alertas(q: str = Query("", max_length=100), nivel: str = "", categoria: str = "", origen: str = "",
                 pagina: int = Query(1, ge=1, le=10_000), por_pagina: int = Query(50, ge=1, le=200),
                 conn: sqlite3.Connection = Depends(get_conn)):
@@ -311,7 +383,7 @@ def api_alertas(q: str = Query("", max_length=100), nivel: str = "", categoria: 
     return {"total": total, "pagina": pagina, "por_pagina": por_pagina, "alertas": eventos}
 
 
-@app.get("/api/alertas/{id_evento}")
+@app.get("/api/alertas/{id_evento}", tags=["Alertas"])
 def api_alerta(id_evento: str, conn: sqlite3.Connection = Depends(get_conn)):
     fila = conn.execute("SELECT * FROM eventos WHERE id_evento=? AND publicado=1", (id_evento,)).fetchone()
     if not fila:
@@ -321,7 +393,7 @@ def api_alerta(id_evento: str, conn: sqlite3.Connection = Depends(get_conn)):
     return e
 
 
-@app.get("/api/autoauditoria/password-range/{prefix}", response_class=PlainTextResponse)
+@app.get("/api/autoauditoria/password-range/{prefix}", response_class=PlainTextResponse, tags=["Autoauditoría"])
 def api_password_range(prefix: str):
     """Proxy k-anonymity hacia HIBP Pwned Passwords: solo recibe 5 caracteres hex del SHA-1."""
     try:
@@ -337,7 +409,7 @@ class SolicitudDependencias(BaseModel):
     contenido: str = Field(..., min_length=3, max_length=100_000)
 
 
-@app.post("/api/autoauditoria/dependencias")
+@app.post("/api/autoauditoria/dependencias", tags=["Autoauditoría"])
 def api_auditar_dependencias(body: SolicitudDependencias):
     try:
         paquetes = autoauditoria.parsear_manifiesto(body.formato, body.contenido)
@@ -349,12 +421,39 @@ def api_auditar_dependencias(body: SolicitudDependencias):
         hallazgos = autoauditoria.auditar_dependencias_osv(paquetes)
     except Exception as exc:
         raise HTTPException(502, f"No se pudo consultar OSV.dev: {exc}")
-    return {"analizados": len(paquetes), "vulnerables": hallazgos}
+    return {"analizados": len(paquetes), "vulnerables": hallazgos, "fuente": "OSV.dev (https://osv.dev/)"}
 
 
-@app.get("/api/autoauditoria/exposicion")
+@app.get("/api/autoauditoria/exposicion", tags=["Autoauditoría"])
 def api_exposicion(q: str = Query(..., min_length=2, max_length=100), conn: sqlite3.Connection = Depends(get_conn)):
     return autoauditoria.buscar_exposicion_brechas(conn, q)
+
+
+class SolicitudCabeceras(BaseModel):
+    url: str = Field(..., min_length=4, max_length=300)
+    autorizado: bool = Field(False)
+
+
+@app.post("/api/autoauditoria/cabeceras", tags=["Autoauditoría"])
+def api_auditar_cabeceras(body: SolicitudCabeceras):
+    if not body.autorizado:
+        raise HTTPException(422, "Debés confirmar que el dominio es propio o cuenta con autorización.")
+    try:
+        return autoauditoria.auditar_cabeceras_http(body.url)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    except Exception as exc:
+        raise HTTPException(502, f"No se pudo conectar al dominio indicado: {exc}")
+
+
+@app.get("/api/autoauditoria/correo-dominio", tags=["Autoauditoría"])
+def api_auditar_correo(dominio: str = Query(..., min_length=4, max_length=253)):
+    try:
+        return autoauditoria.auditar_correo_dominio(dominio)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    except Exception as exc:
+        raise HTTPException(502, f"No se pudo consultar DNS-over-HTTPS: {exc}")
 
 
 @app.get("/feed.xml")

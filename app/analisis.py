@@ -20,7 +20,7 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-HERRAMIENTAS = ("osv-scanner", "gitleaks", "nuclei", "trivy", "trufflehog", "semgrep")
+HERRAMIENTAS = ("osv-scanner", "gitleaks", "nuclei", "trivy", "trufflehog", "semgrep", "sarif")
 ESTADOS = ("nuevo", "en_revisión", "parcheado", "falso_positivo")
 SEVERIDADES = ("CRÍTICA", "ALTA", "MEDIA", "BAJA", "DESCONOCIDA")
 
@@ -271,6 +271,37 @@ def parsear_semgrep(data: dict) -> list[Hallazgo]:
     return hallazgos
 
 
+# ---------------------------------------------------------------- SARIF 2.1.0 universal
+def parsear_sarif(data: dict) -> list[Hallazgo]:
+    if not isinstance(data, dict) or "runs" not in data:
+        raise ReporteInvalido("No parece un archivo SARIF 2.1.0 válido (falta 'runs').")
+    hallazgos: list[Hallazgo] = []
+    for run in data.get("runs") or []:
+        driver = ((run.get("tool") or {}).get("driver") or {})
+        tool_name = driver.get("name") or "sarif"
+        reglas = {r.get("id"): r for r in (driver.get("rules") or []) if isinstance(r, dict)}
+        for res in run.get("results") or []:
+            rid = res.get("ruleId") or "sarif-rule"
+            regla = reglas.get(rid) or {}
+            nivel = res.get("level") or ((regla.get("defaultConfiguration") or {}).get("level")) or "warning"
+            loc = ((res.get("locations") or [{}])[0].get("physicalLocation") or {})
+            uri = (loc.get("artifactLocation") or {}).get("uri") or "?"
+            linea = (loc.get("region") or {}).get("startLine") or "?"
+            msg = (res.get("message") or {}).get("text") or rid
+            hallazgos.append(Hallazgo(
+                herramienta="sarif",
+                cve_o_regla=rid,
+                severidad=severidad_desde_texto(nivel),
+                evidencia_resumida=_recortar(f"[{tool_name}] {uri}:{linea} — {msg}"),
+                remediacion=_recortar(
+                    ((regla.get("help") or {}).get("text") or "Revisar la regla SARIF y aplicar la corrección recomendada."),
+                    400,
+                ),
+                clave_dedupe=f"{tool_name}|{rid}|{uri}|{linea}",
+            ))
+    return hallazgos
+
+
 def parsear(herramienta: str, crudo: bytes) -> list[Hallazgo]:
     if herramienta not in HERRAMIENTAS:
         raise ReporteInvalido(f"Herramienta no soportada: {herramienta}")
@@ -292,6 +323,8 @@ def parsear(herramienta: str, crudo: bytes) -> list[Hallazgo]:
         return parsear_gitleaks(data)
     if herramienta == "trivy":
         return parsear_trivy(data)
+    if herramienta == "sarif":
+        return parsear_sarif(data)
     return parsear_semgrep(data)
 
 
