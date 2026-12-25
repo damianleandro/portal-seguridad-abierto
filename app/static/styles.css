@@ -34,7 +34,9 @@
 }
 
 * { box-sizing: border-box; }
+html, body { overflow-x: clip; }
 body { margin: 0; background: var(--fondo); color: var(--texto); -webkit-font-smoothing: antialiased; }
+.hero-editorial > *, .dos-columnas > *, .grilla > *, .bloque-seccion, .slider-bloque, .pulso-panel, .panel { min-width: 0; }
 a { color: var(--acento); }
 .contenedor { max-width: 1180px; margin: 0 auto; padding: 0 1rem; }
 .saltar { position: absolute; left: -999px; }
