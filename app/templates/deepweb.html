@@ -1,10 +1,24 @@
 {% extends "base.html" %}
-{% block titulo %}Monitor Deep Web y Filtraciones · Portal Abierto de Ciberseguridad{% endblock %}
+{% block titulo %}Observatorio Deep Web y Filtraciones · Seguridad Abierta{% endblock %}
 {% block contenido %}
-<h1>Monitor Deep Web y Filtraciones</h1>
-<p class="seccion__ayuda">Seguimiento legal y defensivo de brechas de datos confirmadas (<a href="https://haveibeenpwned.com/" rel="noopener">HIBP</a>)
-  y reclamos recientes publicados por grupos de ransomware en sitios de extorsión de la dark web (<a href="https://www.ransomware.live/" rel="noopener">Ransomware.live</a>).
+<span class="kicker">OBSERVATORIO DEFENSIVO</span>
+<h1>Deep Web y Filtraciones de Datos</h1>
+<p class="seccion__ayuda">Seguimiento legal de brechas confirmadas (<a href="https://haveibeenpwned.com/" rel="noopener">HIBP, CC BY 4.0</a> — {{ total_hibp }} brechas indexadas)
+  y reclamos recientes en sitios de extorsión ransomware (<a href="https://www.ransomware.live/" rel="noopener">Ransomware.live</a>).
   <strong>No alojamos ni enlazamos datos robados.</strong></p>
+
+<div class="dos-columnas">
+  <section class="panel panel--grafico">
+    <h2>Grupos ransomware más activos</h2>
+    {{ barras_grupos_svg|safe }}
+    <p class="meta">Fuente: API v2 Ransomware.live.</p>
+  </section>
+  <section class="panel panel--grafico">
+    <h2>Países con más menciones recientes</h2>
+    {{ barras_paises_svg|safe }}
+    <p class="meta">Usá el filtro inferior para ver España y Latinoamérica.</p>
+  </section>
+</div>
 
 <section class="panel">
   <h2>Publicaciones recientes en sitios de extorsión (Deep Web CTI)</h2>
@@ -30,7 +44,8 @@
     </label>
     <button class="boton" type="submit">Filtrar</button>
   </form>
-  <p class="meta">{{ registros|length }} registro(s) mostrados · Fuente: inteligencia abierta Ransomware.live (los reclamos de grupos requieren verificación).</p>
+  <p class="meta">{{ registros|length }} registro(s) mostrados · Los reclamos de grupos ransomware son reportes CTI y requieren verificación directa.</p>
+  <div class="tabla-scroll">
   <table class="tabla">
     <thead><tr><th>Fecha</th><th>Víctima</th><th>Grupo</th><th>País</th><th>Sector</th><th>Referencia</th></tr></thead>
     <tbody>
@@ -46,16 +61,19 @@
     {% else %}<tr><td colspan="6">Sin registros con esos filtros.</td></tr>{% endfor %}
     </tbody>
   </table>
+  </div>
 </section>
 
 <section class="panel">
   <h2>Últimas brechas de datos confirmadas (Have I Been Pwned)</h2>
+  <p class="seccion__ayuda">Mostrando las 12 más recientes de {{ total_hibp }} brechas verificadas indexadas. <a href="/autoauditoria#sec-personal">Buscar cualquier servicio o dominio →</a></p>
   <div class="grilla">
   {% for e in brechas_hibp %}
     <article class="tarjeta tarjeta--{{ e.nivel|lower }}">
       <p class="tarjeta__meta"><span class="etiqueta etiqueta--{{ e.nivel|lower }}">{{ e.etiqueta }}</span> <time>{{ e.fecha_deteccion|fecha }}</time></p>
       <h3 class="tarjeta__titulo"><a href="/alertas/{{ e.id_evento|urlencode }}">{{ e.titulo }}</a></h3>
       <p class="tarjeta__resumen">{{ e.que_paso }}</p>
+      <p class="tarjeta__datos"><span class="chip">HIBP (CC BY 4.0)</span></p>
     </article>
   {% else %}<p class="vacio">Todavía no se cargaron brechas HIBP.</p>{% endfor %}
   </div>

@@ -3,32 +3,40 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>{% block titulo %}Portal Abierto de Ciberseguridad{% endblock %}</title>
-  <meta name="description" content="Autoauditoría, análisis de brechas y deep web, y concientización en ciberseguridad en español.">
-  <meta name="theme-color" content="#1f5fbf">
+  <title>{% block titulo %}Seguridad Abierta · Portal de Ciberseguridad{% endblock %}</title>
+  <meta name="description" content="Portal de noticias, observatorio Deep Web, autoauditoría y concientización en ciberseguridad en español.">
+  <meta name="theme-color" content="#0f172a">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', path='icon.svg') }}">
-  <link rel="apple-touch-icon" href="{{ url_for('static', path='icon.svg') }}">
-  <link rel="stylesheet" href="{{ url_for('static', path='styles.css') }}">
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg">
+  <link rel="apple-touch-icon" href="/static/icon.svg">
+  <link rel="stylesheet" href="/static/styles.css?v=4">
   <link rel="alternate" type="application/atom+xml" title="Alertas" href="/feed.xml">
 </head>
 <body>
   <a class="saltar" href="#contenido">Saltar al contenido</a>
   <header class="cabecera">
     <div class="contenedor cabecera__fila">
-      <a class="marca" href="/"><span class="marca__escudo" aria-hidden="true">◆</span> Seguridad Abierta</a>
+      <a class="marca" href="/">
+        <span class="marca__icono" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#1d4ed8"/><path d="M16 5l9 4v7c0 5.5-3.8 9.8-9 11-5.2-1.2-9-5.5-9-11V9l9-4z" fill="#fff"/><path d="M13 16l2 2 4.5-4.5" fill="none" stroke="#1d4ed8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <span class="marca__texto">
+          <strong>Seguridad Abierta</strong>
+          <small>Noticias · Deep Web · Autoauditoría</small>
+        </span>
+      </a>
       <nav aria-label="Principal" class="nav-escritorio">
         <ul class="nav">
-          <li><a href="/">Inicio</a></li>
-          <li><a href="/alertas">Alertas</a></li>
-          <li><a href="/deepweb">Deep Web</a></li>
-          <li><a href="/autoauditoria">Autoauditoría</a></li>
-          <li><a href="/concientizacion">Concientización</a></li>
-          <li><a href="/resumen-semanal">Resumen</a></li>
-          <li><a href="/fuentes">Fuentes</a></li>
-          <li><a href="/ecosistema">Ecosistema</a></li>
+          <li><a href="/" data-ruta="/">Portada</a></li>
+          <li><a href="/alertas" data-ruta="/alertas">Alertas</a></li>
+          <li><a href="/deepweb" data-ruta="/deepweb">Deep Web</a></li>
+          <li><a href="/autoauditoria" data-ruta="/autoauditoria">Autoauditoría</a></li>
+          <li><a href="/concientizacion" data-ruta="/concientizacion">Concientización</a></li>
+          <li><a href="/resumen-semanal" data-ruta="/resumen-semanal">Semanal</a></li>
+          <li><a href="/fuentes" data-ruta="/fuentes">Fuentes</a></li>
+          <li><a href="/ecosistema" data-ruta="/ecosistema">Ecosistema</a></li>
         </ul>
       </nav>
     </div>
@@ -39,7 +47,7 @@
   </main>
   <footer class="pie">
     <div class="contenedor">
-      <p><strong>Fuentes citadas:</strong>
+      <p><strong>Fuentes primarias citadas:</strong>
         <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" rel="noopener">CISA KEV</a> ·
         <a href="https://euvd.enisa.europa.eu/" rel="noopener">ENISA EUVD</a> ·
         <a href="https://www.first.org/epss/" rel="noopener">FIRST EPSS</a> ·
@@ -54,12 +62,12 @@
     </div>
   </footer>
   <nav class="barra-movil" aria-label="Navegación rápida móvil">
-    <a href="/">Inicio</a>
-    <a href="/alertas">Alertas</a>
-    <a href="/deepweb">Deep Web</a>
-    <a href="/autoauditoria">Auditar</a>
-    <a href="/concientizacion">Guías</a>
+    <a href="/" data-ruta="/"><span aria-hidden="true">⌂</span><span>Portada</span></a>
+    <a href="/alertas" data-ruta="/alertas"><span aria-hidden="true">⚠</span><span>Alertas</span></a>
+    <a href="/deepweb" data-ruta="/deepweb"><span aria-hidden="true">◎</span><span>Deep Web</span></a>
+    <a href="/autoauditoria" data-ruta="/autoauditoria"><span aria-hidden="true">✓</span><span>Auditar</span></a>
+    <a href="/concientizacion" data-ruta="/concientizacion"><span aria-hidden="true">★</span><span>Guías</span></a>
   </nav>
-  <script src="{{ url_for('static', path='portal.js') }}" defer></script>
+  <script src="/static/portal.js?v=4" defer></script>
 </body>
 </html>

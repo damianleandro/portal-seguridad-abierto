@@ -19,6 +19,10 @@ def test_paginas_publicas(app_client, cliente_http):
         r = app_client.get(ruta)
         assert r.status_code == 200, f"Falló {ruta}"
         assert "Content-Security-Policy" in r.headers
+        assert "http://testserver/static/" not in r.text, f"Estático con http:// en {ruta}"
+        assert "/static/styles.css" in r.text and "/static/portal.js" in r.text
+    home = app_client.get("/").text
+    assert 'id="hero-slider"' in home and "<svg" in home
     assert app_client.get("/manifest.webmanifest").status_code == 200
     assert app_client.get("/sw.js").status_code == 200
     assert app_client.get("/api/v1/resumen").json()["total_alertas"] == 2

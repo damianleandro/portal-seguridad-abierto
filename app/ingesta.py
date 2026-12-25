@@ -219,16 +219,17 @@ def descargar_hibp(client: httpx.Client) -> list[dict]:
     return data if isinstance(data, list) else []
 
 
-def guardar_hibp(conn: sqlite3.Connection, breaches: list[dict], limite: int = HIBP_MAX_RECIENTES) -> int:
-    """Guarda brechas confirmadas (verificadas, no spam/fabricadas) como fichas de impacto cotidiano."""
+def guardar_hibp(conn: sqlite3.Connection, breaches: list[dict], limite: int | None = None) -> int:
+    """Guarda todas las brechas confirmadas (verificadas, no spam/fabricadas) como fichas de impacto cotidiano."""
     verificadas = [
         b for b in breaches
         if b.get("IsVerified") and not b.get("IsFabricated") and not b.get("IsSpamList") and not b.get("IsRetired")
     ]
     verificadas.sort(key=lambda b: b.get("BreachDate") or "", reverse=True)
+    seleccion = verificadas[:limite] if limite else verificadas
     ts = ahora_iso()
     n = 0
-    for b in verificadas[:limite]:
+    for b in seleccion:
         slug = re.sub(r"[^a-zA-Z0-9_-]", "", str(b.get("Name") or ""))
         if not slug:
             continue

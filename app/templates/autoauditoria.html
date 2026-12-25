@@ -1,139 +1,171 @@
 {% extends "base.html" %}
-{% block titulo %}Autoauditoría · Portal Abierto de Ciberseguridad{% endblock %}
+{% block titulo %}Centro de Autoauditoría · Seguridad Abierta{% endblock %}
 {% block contenido %}
 <div class="encabezado-flex">
   <div>
-    <h1>Autoauditoría y control rápido</h1>
-    <p class="seccion__ayuda">Herramientas privadas y pasivas para personas, desarrolladores y pymes.
-      <strong>No almacenamos contraseñas, archivos ni resultados.</strong> Todas las fuentes están citadas en <a href="/fuentes">Fuentes y licencias</a>.</p>
+    <span class="kicker">CONTROL Y REVISIÓN PRIVADA</span>
+    <h1>Centro de Autoauditoría</h1>
+    <p class="seccion__ayuda">Siete herramientas prácticas y pasivas separadas por perfil.
+      <strong>No almacenamos contraseñas, archivos ni resultados.</strong> <a href="/fuentes">Ver fuentes citadas</a>.</p>
   </div>
   <button id="btn-imprimir" class="boton boton--secundario no-imprimir" type="button">Imprimir / Guardar PDF</button>
 </div>
 
-<div class="dos-columnas">
-<section class="panel">
-  <h2>1. ¿Tu contraseña apareció en filtraciones?</h2>
-  <p class="seccion__ayuda">Protocolo <em>k-anonymity</em>: tu navegador calcula SHA-1 localmente y solo consulta los primeros 5 caracteres. Tu contraseña <strong>nunca sale de tu equipo</strong>.</p>
-  <form id="form-pwned" class="formulario">
-    <label class="ancho">Contraseña a comprobar
-      <input id="pw-input" type="password" autocomplete="off" required placeholder="Escribí una clave para verificar">
-    </label>
-    <button class="boton" type="submit">Verificar de forma anónima</button>
-  </form>
-  <div id="pw-result" role="status" aria-live="polite"></div>
-  <p class="meta">Fuente: <a href="https://haveibeenpwned.com/Passwords" rel="noopener noreferrer">HIBP Pwned Passwords (CC BY 4.0)</a>.</p>
-</section>
-
-<section class="panel">
-  <h2>2. ¿Tu dominio figura en brechas o Deep Web?</h2>
-  <p class="seccion__ayuda">Busca en las brechas de datos confirmadas y en el monitor de sitios de extorsión ransomware indexados por el portal.</p>
-  <form id="form-exposicion" class="formulario">
-    <label class="ancho">Dominio, empresa o servicio
-      <input id="exp-input" type="search" required minlength="2" maxlength="100" placeholder="Ej. ejemplo.com o nombre del servicio">
-    </label>
-    <button class="boton" type="submit">Buscar exposición</button>
-  </form>
-  <div id="exp-result" role="status" aria-live="polite"></div>
-  <p class="meta">Fuentes: <a href="https://haveibeenpwned.com/" rel="noopener noreferrer">HIBP</a> y <a href="https://www.ransomware.live/" rel="noopener noreferrer">Ransomware.live</a>.</p>
-</section>
+<div class="tabs no-imprimir" role="tablist" aria-label="Bloques de autoauditoría">
+  <button type="button" class="tab tab--activa" role="tab" aria-selected="true" data-tab-grupo="audit" data-tab-destino="sec-todas">Todas (7)</button>
+  <button type="button" class="tab" role="tab" aria-selected="false" data-tab-grupo="audit" data-tab-destino="sec-personal">1. Seguridad Personal</button>
+  <button type="button" class="tab" role="tab" aria-selected="false" data-tab-grupo="audit" data-tab-destino="sec-web">2. Dominio y Correo</button>
+  <button type="button" class="tab" role="tab" aria-selected="false" data-tab-grupo="audit" data-tab-destino="sec-codigo">3. Código y PyME</button>
 </div>
 
-<div class="dos-columnas">
-<section class="panel">
-  <h2>3. Inspector de cabeceras web HTTP/TLS</h2>
-  <p class="seccion__ayuda">Revisa de forma pasiva si tu sitio web aplica HSTS, CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy y Permissions-Policy.</p>
-  <form id="form-cabeceras" class="formulario">
-    <label class="ancho">URL o dominio propio (https)
-      <input id="hdr-input" type="text" required minlength="4" maxlength="250" placeholder="Ej. seguridad-abierta.cloud.run">
-    </label>
-    <label class="check ancho">
-      <input id="hdr-auth" type="checkbox" required>
-      Confirmo que el dominio es propio o cuento con autorización para revisarlo.
-    </label>
-    <button class="boton" type="submit">Revisar cabeceras</button>
-  </form>
-  <div id="hdr-result" role="status" aria-live="polite"></div>
-  <p class="meta">Criterios: <a href="https://owasp.org/www-project-secure-headers/" rel="noopener noreferrer">OWASP Secure Headers Project</a>.</p>
-</section>
+<div id="sec-personal" class="bloque-audit" data-audit-grupo="sec-personal">
+  <h2 class="subtitulo-bloque">Bloque 1 · Seguridad personal y exposición en brechas</h2>
+  <div class="dos-columnas">
+    <section class="panel">
+      <h3>1. ¿Tu contraseña apareció en filtraciones?</h3>
+      <p class="seccion__ayuda">Protocolo <em>k-anonymity</em>: tu navegador calcula el hash SHA-1 localmente y solo envía los primeros 5 caracteres. Tu clave <strong>nunca sale de tu dispositivo</strong>.</p>
+      <form id="form-pwned" class="formulario">
+        <label class="ancho">Contraseña a comprobar
+          <input id="pw-input" type="password" autocomplete="off" required placeholder="Escribí una clave para verificar">
+        </label>
+        <div class="acciones-fila ancho">
+          <button class="boton" type="submit">Verificar de forma anónima</button>
+          <button class="boton boton--secundario" type="button" data-ejemplo-input="pw-input" data-ejemplo-valor="password123">Probar ejemplo</button>
+        </div>
+      </form>
+      <div id="pw-result" role="status" aria-live="polite"></div>
+      <p class="meta">Fuente: <a href="https://haveibeenpwned.com/Passwords" rel="noopener noreferrer">HIBP Pwned Passwords (CC BY 4.0)</a>.</p>
+    </section>
 
-<section class="panel">
-  <h2>4. Seguridad de correo del dominio (SPF y DMARC)</h2>
-  <p class="seccion__ayuda">Consulta pasiva DNS-over-HTTPS para comprobar si un atacante puede falsificar correos usando el dominio de tu empresa.</p>
-  <form id="form-correo" class="formulario">
-    <label class="ancho">Dominio de correo
-      <input id="mail-input" type="text" required minlength="4" maxlength="253" placeholder="Ej. mi-empresa.com">
-    </label>
-    <button class="boton" type="submit">Revisar SPF y DMARC</button>
-  </form>
-  <div id="mail-result" role="status" aria-live="polite"></div>
-  <p class="meta">Fuentes: RFC 7208 (SPF) · RFC 7489 (DMARC) · <a href="https://dns.google/" rel="noopener noreferrer">Google Public DNS (DoH)</a>.</p>
-</section>
-</div>
-
-<div class="dos-columnas">
-<section class="panel">
-  <h2>5. Auditoría de dependencias en vivo (OSV.dev)</h2>
-  <p class="seccion__ayuda">Pegá tu <code>requirements.txt</code>, <code>package.json</code> o <code>go.mod</code> para consultar vulnerabilidades públicas en tiempo real (hasta 80 paquetes con versión fija).</p>
-  <form id="form-deps" class="formulario">
-    <label>Formato
-      <select id="deps-formato">
-        <option value="requirements">Python (requirements.txt)</option>
-        <option value="package_json">Node.js (package.json)</option>
-        <option value="go_mod">Go (go.mod)</option>
-      </select>
-    </label>
-    <label class="ancho">Contenido del archivo
-      <textarea id="deps-contenido" rows="5" required placeholder="Ej.&#10;requests==2.25.0&#10;django==3.2.0"></textarea>
-    </label>
-    <button class="boton" type="submit">Auditar dependencias</button>
-  </form>
-  <div id="deps-result" role="status" aria-live="polite"></div>
-  <p class="meta">Fuente: <a href="https://osv.dev/" rel="noopener noreferrer">OSV.dev (Google Open Source)</a>.</p>
-</section>
-
-<section class="panel">
-  <h2>6. Generador local de frases de paso seguras</h2>
-  <p class="seccion__ayuda">Genera claves aleatorias criptográficamente seguras (<code>crypto.getRandomValues</code>) 100 % en tu navegador, sin conexión ni registros.</p>
-  <div class="formulario">
-    <label>Cantidad de palabras
-      <select id="gen-palabras">
-        <option value="4">4 palabras (fuerte)</option>
-        <option value="5" selected>5 palabras (muy fuerte)</option>
-        <option value="6">6 palabras (máxima)</option>
-      </select>
-    </label>
-    <button id="btn-generar-clave" class="boton" type="button">Generar frase de paso</button>
+    <section class="panel">
+      <h3>2. ¿Tu dominio o servicio figura en brechas / Deep Web?</h3>
+      <p class="seccion__ayuda">Busca en el catálogo completo de brechas confirmadas (HIBP) y en el monitor de sitios de extorsión ransomware (Ransomware.live).</p>
+      <form id="form-exposicion" class="formulario">
+        <label class="ancho">Dominio, empresa o servicio
+          <input id="exp-input" type="search" required minlength="2" maxlength="100" placeholder="Ej. adobe.com, linkedin, canva">
+        </label>
+        <div class="acciones-fila ancho">
+          <button class="boton" type="submit">Buscar exposición</button>
+          <button class="boton boton--secundario" type="button" data-ejemplo-input="exp-input" data-ejemplo-valor="adobe.com">Probar «adobe.com»</button>
+        </div>
+      </form>
+      <div id="exp-result" role="status" aria-live="polite"></div>
+      <p class="meta">Fuentes: <a href="https://haveibeenpwned.com/" rel="noopener noreferrer">HIBP (CC BY 4.0)</a> y <a href="https://www.ransomware.live/" rel="noopener noreferrer">Ransomware.live</a>.</p>
+    </section>
   </div>
-  <div id="gen-result" role="status" aria-live="polite"></div>
-  <p class="meta">Basado en recomendaciones de longitud y entropía de <a href="https://pages.nist.gov/800-63-3/" rel="noopener noreferrer">NIST SP 800-63B</a>.</p>
-</section>
 </div>
 
-<section class="panel">
-  <h2>7. Autoevaluación de higiene digital (Personal / PyME)</h2>
-  <p class="seccion__ayuda">Respondé para obtener tu puntaje y un plan de acción priorizado (100 % local en tu navegador).</p>
-  <form id="form-higiene" class="cuestionario">
-    {% set preguntas = [
-      ("p1", "¿Usás contraseñas únicas y largas (14+ caracteres) guardadas en un gestor de contraseñas?", "Instalá un gestor de contraseñas (ej. Bitwarden o KeePassXC) y reemplazá las claves repetidas empezando por correo y banco."),
-      ("p2", "¿Tenés verificación en dos pasos (2FA con app o passkey) en correo, banco, redes y repositorios?", "Activá 2FA con app autenticadora o llave de paso (passkey) en tu correo principal, banco y cuentas laborales."),
-      ("p3", "¿Mantenés activas las actualizaciones automáticas en navegador, celular y sistema operativo?", "Activá actualizaciones automáticas en Windows/macOS/Android/iOS y reiniciá al menos una vez por semana."),
-      ("p4", "¿Hacés copias de seguridad periódicas con al menos una copia desconectada (regla 3-2-1) contra ransomware?", "Configurá un respaldo automático y mantené una copia offline o inmutable probada para recuperarte de un ransomware."),
-      ("p5", "¿Cambiaste la contraseña de administración del router Wi-Fi y desactivaste el acceso remoto?", "Entrá al panel de tu router, actualizá el firmware, cambiá la clave por defecto y apagá la administración desde Internet."),
-      ("p6", "¿Verificás por un canal alternativo (llamada o web oficial) antes de pagar facturas o abrir enlaces urgentes?", "Establecé la regla de nunca actuar por urgencia en SMS/WhatsApp/correo: verificá siempre por un canal independiente."),
-      ("p7", "¿Tenés cifrado de disco activo (BitLocker / FileVault / bloqueo en celular) en los equipos portátiles?", "Activá el cifrado completo del disco en laptops y bloqueo biométrico/PIN largo en celulares."),
-      ("p8", "¿Los usuarios diarios trabajan sin permisos de administrador innecesarios (mínimo privilegio)?", "Usá cuentas estándar para el trabajo cotidiano y reservá cuentas de administrador solo para tareas puntuales.")
-    ] %}
-    {% for pid, texto, tip in preguntas %}
-    <fieldset class="pregunta" data-tip="{{ tip }}">
-      <legend>{{ loop.index }}. {{ texto }}</legend>
-      <label><input type="radio" name="{{ pid }}" value="2" required> Sí, en todo</label>
-      <label><input type="radio" name="{{ pid }}" value="1"> En parte</label>
-      <label><input type="radio" name="{{ pid }}" value="0"> No</label>
-    </fieldset>
-    {% endfor %}
-    <button class="boton" type="submit">Calcular diagnóstico</button>
-  </form>
-  <div id="higiene-result" role="status" aria-live="polite"></div>
-  <p class="meta">Basado en controles esenciales de <a href="https://www.incibe.es/empresas" rel="noopener noreferrer">INCIBE</a> y <a href="https://www.cisecurity.org/controls" rel="noopener noreferrer">CIS Controls IG1</a>.</p>
-</section>
+<div id="sec-web" class="bloque-audit" data-audit-grupo="sec-web">
+  <h2 class="subtitulo-bloque">Bloque 2 · Control web y protección del correo empresarial</h2>
+  <div class="dos-columnas">
+    <section class="panel">
+      <h3>3. Inspector pasivo de cabeceras HTTP/TLS</h3>
+      <p class="seccion__ayuda">Evalúa HSTS, CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy y Permissions-Policy sobre un dominio propio o autorizado.</p>
+      <form id="form-cabeceras" class="formulario">
+        <label class="ancho">URL o dominio propio (https)
+          <input id="hdr-input" type="text" required minlength="4" maxlength="250" placeholder="Ej. seguridad-abierta.cloud.run">
+        </label>
+        <label class="check ancho">
+          <input id="hdr-auth" type="checkbox" required>
+          Confirmo que el dominio es propio o cuento con autorización para revisarlo.
+        </label>
+        <div class="acciones-fila ancho">
+          <button class="boton" type="submit">Revisar cabeceras</button>
+          <button class="boton boton--secundario" type="button" data-ejemplo-input="hdr-input" data-ejemplo-valor="seguridad-abierta.cloud.run">Probar este portal</button>
+        </div>
+      </form>
+      <div id="hdr-result" role="status" aria-live="polite"></div>
+      <p class="meta">Criterios: <a href="https://owasp.org/www-project-secure-headers/" rel="noopener noreferrer">OWASP Secure Headers Project</a>.</p>
+    </section>
+
+    <section class="panel">
+      <h3>4. Seguridad de correo del dominio (SPF y DMARC)</h3>
+      <p class="seccion__ayuda">Consulta pasiva DNS-over-HTTPS para verificar si un atacante puede suplantar correos usando tu dominio.</p>
+      <form id="form-correo" class="formulario">
+        <label class="ancho">Dominio de correo
+          <input id="mail-input" type="text" required minlength="4" maxlength="253" placeholder="Ej. mi-empresa.com">
+        </label>
+        <div class="acciones-fila ancho">
+          <button class="boton" type="submit">Revisar SPF y DMARC</button>
+          <button class="boton boton--secundario" type="button" data-ejemplo-input="mail-input" data-ejemplo-valor="google.com">Probar «google.com»</button>
+        </div>
+      </form>
+      <div id="mail-result" role="status" aria-live="polite"></div>
+      <p class="meta">Fuentes: RFC 7208 (SPF) · RFC 7489 (DMARC) · <a href="https://dns.google/" rel="noopener noreferrer">Google Public DNS (DoH)</a>.</p>
+    </section>
+  </div>
+</div>
+
+<div id="sec-codigo" class="bloque-audit" data-audit-grupo="sec-codigo">
+  <h2 class="subtitulo-bloque">Bloque 3 · Código, contraseñas robustas y diagnóstico PyME</h2>
+  <div class="dos-columnas">
+    <section class="panel">
+      <h3>5. Auditoría de dependencias en vivo (OSV.dev)</h3>
+      <p class="seccion__ayuda">Pegá tu <code>requirements.txt</code>, <code>package.json</code> o <code>go.mod</code> para consultar vulnerabilidades públicas en tiempo real (hasta 80 paquetes).</p>
+      <form id="form-deps" class="formulario">
+        <label>Formato
+          <select id="deps-formato">
+            <option value="requirements">Python (requirements.txt)</option>
+            <option value="package_json">Node.js (package.json)</option>
+            <option value="go_mod">Go (go.mod)</option>
+          </select>
+        </label>
+        <label class="ancho">Contenido del archivo
+          <textarea id="deps-contenido" rows="5" required placeholder="Ej.&#10;requests==2.25.0&#10;django==3.2.0"></textarea>
+        </label>
+        <div class="acciones-fila ancho">
+          <button class="boton" type="submit">Auditar dependencias</button>
+          <button class="boton boton--secundario" type="button" data-ejemplo-input="deps-contenido" data-ejemplo-valor="requests==2.25.0&#10;django==3.2.0">Cargar ejemplo</button>
+        </div>
+      </form>
+      <div id="deps-result" role="status" aria-live="polite"></div>
+      <p class="meta">Fuente: <a href="https://osv.dev/" rel="noopener noreferrer">OSV.dev (Google Open Source)</a>.</p>
+    </section>
+
+    <section class="panel">
+      <h3>6. Generador local de frases de paso seguras</h3>
+      <p class="seccion__ayuda">Genera claves aleatorias criptográficamente seguras (<code>crypto.getRandomValues</code>) 100 % en tu navegador, sin conexión ni registros.</p>
+      <div class="formulario">
+        <label>Cantidad de palabras
+          <select id="gen-palabras">
+            <option value="4">4 palabras (fuerte)</option>
+            <option value="5" selected>5 palabras (muy fuerte)</option>
+            <option value="6">6 palabras (máxima)</option>
+          </select>
+        </label>
+        <button id="btn-generar-clave" class="boton" type="button">Generar frase de paso</button>
+      </div>
+      <div id="gen-result" role="status" aria-live="polite"></div>
+      <p class="meta">Basado en recomendaciones de <a href="https://pages.nist.gov/800-63-3/" rel="noopener noreferrer">NIST SP 800-63B</a>.</p>
+    </section>
+  </div>
+
+  <section class="panel">
+    <h3>7. Autoevaluación de higiene digital (Personal / PyME)</h3>
+    <p class="seccion__ayuda">Respondé para obtener tu puntaje y un plan de acción priorizado (100 % local en tu navegador).</p>
+    <form id="form-higiene" class="cuestionario">
+      {% set preguntas = [
+        ("p1", "¿Usás contraseñas únicas y largas (14+ caracteres) guardadas en un gestor de contraseñas?", "Instalá un gestor de contraseñas (ej. Bitwarden o KeePassXC) y reemplazá las claves repetidas empezando por correo y banco."),
+        ("p2", "¿Tenés verificación en dos pasos (2FA con app o passkey) en correo, banco, redes y repositorios?", "Activá 2FA con app autenticadora o llave de paso (passkey) en tu correo principal, banco y cuentas laborales."),
+        ("p3", "¿Mantenés activas las actualizaciones automáticas en navegador, celular y sistema operativo?", "Activá actualizaciones automáticas en Windows/macOS/Android/iOS y reiniciá al menos una vez por semana."),
+        ("p4", "¿Hacés copias de seguridad periódicas con al menos una copia desconectada (regla 3-2-1) contra ransomware?", "Configurá un respaldo automático y mantené una copia offline o inmutable probada para recuperarte de un ransomware."),
+        ("p5", "¿Cambiaste la contraseña de administración del router Wi-Fi y desactivaste el acceso remoto?", "Entrá al panel de tu router, actualizá el firmware, cambiá la clave por defecto y apagá la administración desde Internet."),
+        ("p6", "¿Verificás por un canal alternativo (llamada o web oficial) antes de pagar facturas o abrir enlaces urgentes?", "Establecé la regla de nunca actuar por urgencia en SMS/WhatsApp/correo: verificá siempre por un canal independiente."),
+        ("p7", "¿Tenés cifrado de disco activo (BitLocker / FileVault / bloqueo en celular) en los equipos portátiles?", "Activá el cifrado completo del disco en laptops y bloqueo biométrico/PIN largo en celulares."),
+        ("p8", "¿Los usuarios diarios trabajan sin permisos de administrador innecesarios (mínimo privilegio)?", "Usá cuentas estándar para el trabajo cotidiano y reservá cuentas de administrador solo para tareas puntuales.")
+      ] %}
+      {% for pid, texto, tip in preguntas %}
+      <fieldset class="pregunta" data-tip="{{ tip }}">
+        <legend>{{ loop.index }}. {{ texto }}</legend>
+        <label><input type="radio" name="{{ pid }}" value="2" required> Sí, en todo</label>
+        <label><input type="radio" name="{{ pid }}" value="1"> En parte</label>
+        <label><input type="radio" name="{{ pid }}" value="0"> No</label>
+      </fieldset>
+      {% endfor %}
+      <button class="boton" type="submit">Calcular diagnóstico</button>
+    </form>
+    <div id="higiene-result" role="status" aria-live="polite"></div>
+    <p class="meta">Basado en controles esenciales de <a href="https://www.incibe.es/empresas" rel="noopener noreferrer">INCIBE</a> y <a href="https://www.cisecurity.org/controls" rel="noopener noreferrer">CIS Controls IG1</a>.</p>
+  </section>
+</div>
 {% endblock %}

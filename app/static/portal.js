@@ -9,8 +9,91 @@
     });
   }
 
+  // Marcar enlace activo en navegación superior y barra móvil
+  const path = window.location.pathname;
+  document.querySelectorAll("[data-ruta]").forEach((el) => {
+    const r = el.getAttribute("data-ruta");
+    if ((r === "/" && path === "/") || (r !== "/" && path.startsWith(r))) {
+      el.classList.add("activo");
+      el.setAttribute("aria-current", "page");
+    }
+  });
+
+  // Botón imprimir / guardar PDF
   const btnPrint = document.getElementById("btn-imprimir");
   if (btnPrint) btnPrint.addEventListener("click", () => window.print());
+
+  // Botones de ejemplo rápido en Autoauditoría
+  document.querySelectorAll("[data-ejemplo-input]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = document.getElementById(btn.dataset.ejemploInput);
+      if (!target) return;
+      target.value = btn.dataset.ejemploValor || "";
+      target.focus();
+      if (btn.dataset.ejemploInput === "hdr-input") {
+        const chk = document.getElementById("hdr-auth");
+        if (chk) chk.checked = true;
+      }
+    });
+  });
+
+  // Pestañas interactivas (Temas en Portada y Bloques en Autoauditoría)
+  document.querySelectorAll("[data-tab-grupo]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const grupo = btn.dataset.tabGrupo;
+      const destino = btn.dataset.tabDestino;
+      document.querySelectorAll(`[data-tab-grupo="${grupo}"]`).forEach((b) => {
+        const activa = b === btn;
+        b.classList.toggle("tab--activa", activa);
+        b.setAttribute("aria-selected", activa ? "true" : "false");
+      });
+      if (grupo === "audit") {
+        document.querySelectorAll("[data-audit-grupo]").forEach((sec) => {
+          sec.classList.toggle("oculto", destino !== "sec-todas" && sec.dataset.auditGrupo !== destino);
+        });
+      } else {
+        document.querySelectorAll(`[data-tab-panel="${grupo}"]`).forEach((p) => {
+          p.classList.toggle("oculto", p.id !== destino);
+        });
+      }
+    });
+  });
+
+  // Carruseles / Slices horizontales (flechas + puntos + scroll-snap táctil)
+  function initSlider(id) {
+    const track = document.getElementById(id);
+    if (!track) return;
+    const slides = Array.from(track.children);
+    if (!slides.length) return;
+    const dotsWrap = document.querySelector(`[data-slider-dots="${id}"]`);
+    const prevBtn = document.querySelector(`[data-slider-prev="${id}"]`);
+    const nextBtn = document.querySelector(`[data-slider-next="${id}"]`);
+
+    const stepWidth = () => (slides[0].getBoundingClientRect().width || track.clientWidth) + 16;
+
+    if (prevBtn) prevBtn.addEventListener("click", () => track.scrollBy({ left: -stepWidth(), behavior: "smooth" }));
+    if (nextBtn) nextBtn.addEventListener("click", () => track.scrollBy({ left: stepWidth(), behavior: "smooth" }));
+
+    if (dotsWrap) {
+      slides.forEach((_, idx) => {
+        const dot = document.createElement("button");
+        dot.type = "button";
+        dot.className = "slider-dot" + (idx === 0 ? " slider-dot--activo" : "");
+        dot.setAttribute("aria-label", `Ir a destacada ${idx + 1}`);
+        dot.addEventListener("click", () => {
+          track.scrollTo({ left: idx * track.clientWidth, behavior: "smooth" });
+        });
+        dotsWrap.appendChild(dot);
+      });
+      const dots = Array.from(dotsWrap.children);
+      track.addEventListener("scroll", () => {
+        const idx = Math.min(slides.length - 1, Math.round(track.scrollLeft / Math.max(1, track.clientWidth)));
+        dots.forEach((d, i) => d.classList.toggle("slider-dot--activo", i === idx));
+      }, { passive: true });
+    }
+  }
+  initSlider("hero-slider");
+  initSlider("brechas-slider");
 
   async function sha1Hex(texto) {
     const bytes = new TextEncoder().encode(texto);
@@ -90,7 +173,7 @@
         if (total === 0) {
           out.className = "aviso aviso--ok";
           out.innerHTML =
-            `<strong>Sin coincidencias recientes para «${esc(q)}»</strong> en las brechas HIBP y menciones de ransomware indexadas en este portal.`;
+            `<strong>Sin coincidencias registradas para «${esc(q)}»</strong> en el catálogo HIBP y menciones recientes de ransomware indexadas en este portal.`;
           return;
         }
         let html = `<strong>Se encontraron ${total} coincidencia(s) para «${esc(q)}»:</strong>`;

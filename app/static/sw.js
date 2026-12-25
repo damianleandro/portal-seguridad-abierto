@@ -1,5 +1,5 @@
-const CACHE = "seguridad-abierta-v2";
-const ASSETS = ["/static/styles.css", "/static/portal.js", "/static/icon.svg", "/manifest.webmanifest"];
+const CACHE = "seguridad-abierta-v4";
+const ASSETS = ["/static/styles.css?v=4", "/static/portal.js?v=4", "/static/icon.svg", "/manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));

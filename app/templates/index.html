@@ -1,55 +1,181 @@
 {% extends "base.html" %}
 {% from "_macros.html" import tarjeta %}
 {% block contenido %}
-<section class="hero">
-  <h1>Autoauditoría, análisis y concientización en ciberseguridad</h1>
-  <p>Portal abierto en español con fuentes primarias verificadas (CISA KEV, ENISA EUVD, EPSS, HIBP y monitoreo legal de brechas en la deep web).
-     Cada alerta responde: <strong>¿Qué pasó?</strong>, <strong>¿Me afecta?</strong> y <strong>¿Qué hago hoy?</strong></p>
 
-  <div class="pilares">
-    <a class="pilar" href="/autoauditoria">
-      <strong>1. Autoauditoría</strong>
-      <span>Comprobá contraseñas filtradas (k-anonymity), exposición en brechas, dependencias (OSV.dev) e higiene digital.</span>
-    </a>
-    <a class="pilar" href="/deepweb">
-      <strong>2. Análisis y Deep Web</strong>
-      <span>{{ total_deepweb }} registros recientes de sitios de extorsión ransomware, brechas HIBP y escáneres en activos propios.</span>
-    </a>
-    <a class="pilar" href="/concientizacion">
-      <strong>3. Concientización</strong>
-      <span>Guías prácticas sin jerga, mini-test de detección de phishing y plan ante incidentes para personas y pymes.</span>
-    </a>
+{% if ticker %}
+<div class="ticker" role="region" aria-label="Última hora">
+  <span class="ticker__badge">ÚLTIMA HORA</span>
+  <div class="ticker__pista">
+    {% for t in ticker %}
+      <a href="/alertas/{{ t.id_evento|urlencode }}">{{ t.titulo }}</a>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<section class="hero-editorial">
+  <div class="slider-bloque">
+    <div class="slider-cabecera">
+      <span class="kicker">DESTACADAS DE LA SEMANA</span>
+      <div class="slider-controles" aria-label="Controles del carrusel">
+        <button type="button" class="slider-btn" data-slider-prev="hero-slider" aria-label="Anterior">‹</button>
+        <button type="button" class="slider-btn" data-slider-next="hero-slider" aria-label="Siguiente">›</button>
+      </div>
+    </div>
+    <div id="hero-slider" class="slider-pista" tabindex="0">
+      {% for e in destacadas %}
+      <article class="slide">
+        <div class="slide__grafica">{{ ilustracion_svg(e.categoria, e.origen, e.etiqueta)|safe }}</div>
+        <div class="slide__cuerpo">
+          <p class="tarjeta__meta">
+            <span class="etiqueta etiqueta--{{ e.nivel|lower }}">{{ e.etiqueta }}</span>
+            <span class="chip">{{ e.origen_nombre }}</span>
+            <time datetime="{{ e.fecha_deteccion }}">{{ e.fecha_deteccion|fecha }}</time>
+          </p>
+          <h2 class="slide__titulo"><a href="/alertas/{{ e.id_evento|urlencode }}">{{ e.titulo }}</a></h2>
+          <p class="slide__resumen">{{ e.que_paso }}</p>
+          <p class="tarjeta__datos">
+            {% if e.cve %}<span class="mono">{{ e.cve }}</span>{% endif %}
+            {% if e.cvss is not none %}<span>CVSS {{ "%.1f"|format(e.cvss) }}</span>{% endif %}
+            {% if e.epss is not none %}<span>EPSS {{ e.epss|porcentaje }}</span>{% endif %}
+            <a class="leer-mas" href="/alertas/{{ e.id_evento|urlencode }}">Ver qué hacer hoy →</a>
+          </p>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    <div class="slider-puntos" data-slider-dots="hero-slider" aria-label="Indicadores del carrusel"></div>
   </div>
 
-  <ul class="resumen" aria-label="Resumen de los últimos {{ dias }} días">
-    <li class="resumen__item resumen__item--actuar_hoy"><a href="/alertas?nivel=ACTUAR_HOY"><strong>{{ conteos.ACTUAR_HOY }}</strong> para actuar hoy</a></li>
-    <li class="resumen__item resumen__item--actualizar_pronto"><a href="/alertas?nivel=ACTUALIZAR_PRONTO"><strong>{{ conteos.ACTUALIZAR_PRONTO }}</strong> para actualizar pronto</a></li>
-    <li class="resumen__item resumen__item--informativo"><a href="/alertas?nivel=INFORMATIVO"><strong>{{ conteos.INFORMATIVO }}</strong> de prevención</a></li>
-  </ul>
-  <p class="meta">Últimos {{ dias }} días · {{ total }} fichas en el histórico ·
-    Última actualización: {{ ingesta.finalizado_en|fecha if ingesta else "pendiente" }} ·
-    <a href="/resumen-semanal">Ver resumen semanal →</a></p>
+  <aside class="pulso-panel">
+    <span class="kicker">PULSO EN VIVO</span>
+    <h2>Estado de amenazas</h2>
+    <div class="pulso-donut">{{ donut_svg|safe }}</div>
+    <ul class="pulso-lista">
+      <li><span class="punto punto--rojo"></span> <a href="/alertas?nivel=ACTUAR_HOY"><strong>{{ conteos.ACTUAR_HOY }}</strong> Actuar hoy</a></li>
+      <li><span class="punto punto--amarillo"></span> <a href="/alertas?nivel=ACTUALIZAR_PRONTO"><strong>{{ conteos.ACTUALIZAR_PRONTO }}</strong> Actualizar pronto</a></li>
+      <li><span class="punto punto--violeta"></span> <a href="/deepweb"><strong>{{ total_deepweb }}</strong> Deep Web / Ransomware</a></li>
+    </ul>
+    <div class="pulso-acciones">
+      <a class="boton boton--ancho" href="/autoauditoria">Iniciar autoauditoría</a>
+      <a class="boton boton--secundario boton--ancho" href="/resumen-semanal">Resumen semanal</a>
+    </div>
+    <p class="meta">{{ total }} fichas verificadas · Actualizado {{ ingesta.finalizado_en|fecha if ingesta else "pendiente" }}</p>
+  </aside>
 </section>
 
-<section aria-labelledby="t-hoy">
-  <h2 id="t-hoy" class="seccion seccion--actuar_hoy">Actuar hoy</h2>
-  <p class="seccion__ayuda">Fallas con explotación activa en tecnología masiva o filtraciones críticas confirmadas.</p>
+<section class="bloque-seccion bloque-seccion--rojo" aria-labelledby="t-hoy">
+  <div class="bloque-seccion__cabecera">
+    <div>
+      <span class="kicker">SECCIÓN 01 · PRIORIDAD MÁXIMA</span>
+      <h2 id="t-hoy">Actuar hoy</h2>
+      <p class="seccion__ayuda">Vulnerabilidades con explotación activa en software de uso cotidiano y brechas críticas confirmadas.</p>
+    </div>
+    <a class="boton boton--secundario" href="/alertas?nivel=ACTUAR_HOY">Ver todas →</a>
+  </div>
   {% if hoy %}<div class="grilla">{% for e in hoy %}{{ tarjeta(e) }}{% endfor %}</div>
   {% else %}<p class="vacio">No hay alertas críticas recientes.</p>{% endif %}
 </section>
 
-<section aria-labelledby="t-pronto">
-  <h2 id="t-pronto" class="seccion seccion--actualizar_pronto">Actualizar pronto</h2>
-  <p class="seccion__ayuda">Fallas graves o explotadas en productos empresariales y brechas confirmadas.</p>
-  {% if pronto %}<div class="grilla">{% for e in pronto %}{{ tarjeta(e) }}{% endfor %}</div>
-  {% else %}<p class="vacio">Sin novedades en este nivel.</p>{% endif %}
-  <p><a class="boton boton--secundario" href="/alertas">Ver todas las alertas</a></p>
+<section class="bloque-seccion bloque-seccion--violeta" aria-labelledby="t-graficos">
+  <div class="bloque-seccion__cabecera">
+    <div>
+      <span class="kicker">SECCIÓN 02 · OBSERVATORIO Y DATOS</span>
+      <h2 id="t-graficos">Radiografía de brechas y Deep Web</h2>
+      <p class="seccion__ayuda">Espacio gráfico con datos en vivo de <a href="/fuentes">CISA KEV, ENISA EUVD, HIBP y Ransomware.live</a>.</p>
+    </div>
+    <a class="boton boton--secundario" href="/deepweb">Abrir observatorio Deep Web →</a>
+  </div>
+  <div class="dos-columnas">
+    <div class="panel panel--grafico">
+      <h3>Tecnologías cotidianas más afectadas</h3>
+      {{ barras_cat_svg|safe }}
+      <p class="meta">Fuente: CISA KEV + ENISA EUVD.</p>
+    </div>
+    <div class="panel panel--grafico">
+      <h3>Grupos ransomware activos en la Deep Web</h3>
+      {{ barras_rw_svg|safe }}
+      <p class="meta">Fuente: Ransomware.live (monitoreo defensivo de sitios de extorsión).</p>
+    </div>
+  </div>
+
+  {% if brechas_slice %}
+  <div class="slice-titulo-fila">
+    <h3>Últimas brechas de datos confirmadas (HIBP)</h3>
+    <div class="slider-controles">
+      <button type="button" class="slider-btn" data-slider-prev="brechas-slider" aria-label="Brecha anterior">‹</button>
+      <button type="button" class="slider-btn" data-slider-next="brechas-slider" aria-label="Brecha siguiente">›</button>
+    </div>
+  </div>
+  <div id="brechas-slider" class="slice-horizontal">
+    {% for e in brechas_slice %}
+    <article class="tarjeta tarjeta--slice tarjeta--{{ e.nivel|lower }}">
+      <p class="tarjeta__meta"><span class="etiqueta etiqueta--{{ e.nivel|lower }}">{{ e.etiqueta }}</span> <time>{{ e.fecha_deteccion|fecha }}</time></p>
+      <h4 class="tarjeta__titulo"><a href="/alertas/{{ e.id_evento|urlencode }}">{{ e.titulo }}</a></h4>
+      <p class="tarjeta__resumen">{{ e.que_paso }}</p>
+      <p class="tarjeta__datos"><span class="chip">HIBP (CC BY 4.0)</span></p>
+    </article>
+    {% endfor %}
+  </div>
+  {% endif %}
 </section>
 
-{% if informativo %}
-<section aria-labelledby="t-prev">
-  <h2 id="t-prev" class="seccion seccion--informativo">Prevención y estafas</h2>
-  <div class="grilla">{% for e in informativo %}{{ tarjeta(e) }}{% endfor %}</div>
+<section class="bloque-seccion bloque-seccion--azul" aria-labelledby="t-temas">
+  <div class="bloque-seccion__cabecera">
+    <div>
+      <span class="kicker">SECCIÓN 03 · POR TEMÁTICA</span>
+      <h2 id="t-temas">Tecnología cotidiana</h2>
+      <p class="seccion__ayuda">Elegí el tema que usás todos los días para ver las alertas más recientes.</p>
+    </div>
+    <a class="boton boton--secundario" href="/alertas">Explorar archivo →</a>
+  </div>
+  <div class="tabs" role="tablist" aria-label="Temas de tecnología cotidiana">
+    {% for k in temas_clave %}
+      <button type="button" class="tab {% if loop.first %}tab--activa{% endif %}" role="tab"
+              aria-selected="{{ 'true' if loop.first else 'false' }}" data-tab-grupo="temas" data-tab-destino="tema-{{ k }}">
+        {{ CATEGORIAS_POR_CLAVE[k].nombre }}
+      </button>
+    {% endfor %}
+  </div>
+  {% for k in temas_clave %}
+  <div id="tema-{{ k }}" class="tab-panel {% if not loop.first %}oculto{% endif %}" data-tab-panel="temas">
+    {% if por_tema[k] %}
+      <div class="grilla grilla--dos">{% for e in por_tema[k] %}{{ tarjeta(e) }}{% endfor %}</div>
+    {% else %}<p class="vacio">Sin alertas recientes en esta categoría.</p>{% endif %}
+  </div>
+  {% endfor %}
 </section>
-{% endif %}
+
+<section class="bloque-seccion bloque-seccion--verde" aria-labelledby="t-auditoria">
+  <div class="bloque-seccion__cabecera">
+    <div>
+      <span class="kicker">SECCIÓN 04 · CONTROL Y REVISIÓN</span>
+      <h2 id="t-auditoria">Autoauditoría en 2 minutos</h2>
+      <p class="seccion__ayuda">Comprobaciones reales, privadas y sin guardar tus datos.</p>
+    </div>
+    <a class="boton" href="/autoauditoria">Abrir las 7 herramientas →</a>
+  </div>
+  <div class="pilares">
+    <a class="pilar" href="/autoauditoria#sec-personal">
+      <span class="pilar__tag">PERSONAL</span>
+      <strong>Contraseñas y Brechas</strong>
+      <span>Comprobá claves con k-anonymity (HIBP) y buscá dominios en brechas y Deep Web.</span>
+    </a>
+    <a class="pilar" href="/autoauditoria#sec-web">
+      <span class="pilar__tag">DOMINIO Y CORREO</span>
+      <strong>Cabeceras OWASP y SPF/DMARC</strong>
+      <span>Revisá HTTPS, CSP, HSTS y protección anti-suplantación de tu correo empresarial.</span>
+    </a>
+    <a class="pilar" href="/autoauditoria#sec-codigo">
+      <span class="pilar__tag">CÓDIGO Y PYME</span>
+      <strong>Dependencias OSV y Diagnóstico</strong>
+      <span>Auditá requirements.txt / package.json / go.mod y generá tu plan de higiene digital.</span>
+    </a>
+    <a class="pilar" href="/concientizacion">
+      <span class="pilar__tag">CONCIENTIZACIÓN</span>
+      <strong>Guías y Simulador de Phishing</strong>
+      <span>Aprendé a detectar SMS falsos, QR adulterados y qué hacer en las primeras 24 h.</span>
+    </a>
+  </div>
+</section>
 {% endblock %}

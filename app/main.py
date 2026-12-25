@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
-from . import analisis, autoauditoria, config, db
+from . import analisis, autoauditoria, config, db, graficos
 from .clasificacion import CATEGORIAS, CATEGORIAS_POR_CLAVE, ETIQUETAS_NIVEL, NIVELES, calcular_nivel
 from .ecosistema import ECOSISTEMA
 from .fichas import url_segura
@@ -92,6 +92,7 @@ templates.env.globals.update(
     ETIQUETAS_NIVEL=ETIQUETAS_NIVEL, CATEGORIAS=CATEGORIAS, CATEGORIAS_POR_CLAVE=CATEGORIAS_POR_CLAVE,
     NIVELES=NIVELES, ESTADOS_VERIFICACION=ESTADOS_VERIFICACION, ORIGENES_ETIQUETA=ORIGENES_ETIQUETA,
     HERRAMIENTAS=analisis.HERRAMIENTAS, ESTADOS_HALLAZGO=analisis.ESTADOS, EPSS_UMBRAL=config.EPSS_UMBRAL_ALTO,
+    ilustracion_svg=graficos.ilustracion_categoria_svg,
 )
 
 
@@ -203,10 +204,43 @@ def portada(request: Request, conn: sqlite3.Connection = Depends(get_conn)):
         conteos[fila["nivel"]] = fila["c"]
     total = conn.execute("SELECT COUNT(*) FROM eventos WHERE publicado=1").fetchone()[0]
     total_deepweb = conn.execute("SELECT COUNT(*) FROM brechas_deepweb").fetchone()[0]
+
+    hoy = recientes("ACTUAR_HOY", 8)
+    pronto = recientes("ACTUALIZAR_PRONTO", 6)
+    brechas_slice = [evento_a_dict(f) for f in conn.execute(
+        "SELECT * FROM eventos WHERE publicado=1 AND origen='hibp' ORDER BY fecha_deteccion DESC LIMIT 8"
+    ).fetchall()]
+    destacadas = (hoy[:4] + brechas_slice[:1])[:5] or pronto[:5]
+
+    cats_top = [
+        (CATEGORIAS_POR_CLAVE.get(r["categoria"], CATEGORIAS_POR_CLAVE["otro"]).nombre, r["c"])
+        for r in conn.execute(
+            "SELECT categoria, COUNT(*) c FROM eventos WHERE publicado=1 AND categoria != 'otro' "
+            "GROUP BY categoria ORDER BY c DESC LIMIT 6"
+        ).fetchall()
+    ]
+    rw_top = [
+        (r["grupo"], r["c"])
+        for r in conn.execute(
+            "SELECT grupo, COUNT(*) c FROM brechas_deepweb GROUP BY grupo ORDER BY c DESC LIMIT 6"
+        ).fetchall()
+    ]
+    temas_clave = ("navegador", "sistema_operativo", "mensajeria_oficina", "router_iot_vpn")
+    por_tema = {
+        k: [evento_a_dict(f) for f in conn.execute(
+            "SELECT * FROM eventos WHERE publicado=1 AND categoria=? ORDER BY fecha_deteccion DESC LIMIT 4", (k,)
+        ).fetchall()]
+        for k in temas_clave
+    }
+
     return templates.TemplateResponse(request, "index.html", {
-        "hoy": recientes("ACTUAR_HOY", 6), "pronto": recientes("ACTUALIZAR_PRONTO", 6),
-        "informativo": recientes("INFORMATIVO", 4), "conteos": conteos, "total": total,
-        "total_deepweb": total_deepweb, "dias": config.DIAS_RECIENTE, "ingesta": ultima_ingesta(conn),
+        "ticker": hoy[:4], "destacadas": destacadas, "hoy": hoy[:6], "pronto": pronto,
+        "brechas_slice": brechas_slice, "por_tema": por_tema, "temas_clave": temas_clave,
+        "conteos": conteos, "total": total, "total_deepweb": total_deepweb,
+        "dias": config.DIAS_RECIENTE, "ingesta": ultima_ingesta(conn),
+        "donut_svg": graficos.donut_niveles_svg(conteos),
+        "barras_cat_svg": graficos.barras_horizontales_svg(cats_top, "#1d4ed8", "Categorías cotidianas más afectadas"),
+        "barras_rw_svg": graficos.barras_horizontales_svg(rw_top, "#7c3aed", "Grupos ransomware más activos en Deep Web"),
     })
 
 
@@ -253,12 +287,18 @@ def monitor_deepweb(request: Request, q: str = Query("", max_length=100), pais: 
     grupos = conn.execute(
         "SELECT grupo, COUNT(*) c FROM brechas_deepweb GROUP BY grupo ORDER BY c DESC LIMIT 12"
     ).fetchall()
+    paises_top = conn.execute(
+        "SELECT COALESCE(pais, 'N/D') p, COUNT(*) c FROM brechas_deepweb GROUP BY p ORDER BY c DESC LIMIT 6"
+    ).fetchall()
     brechas_hibp = [evento_a_dict(f) for f in conn.execute(
         "SELECT * FROM eventos WHERE publicado=1 AND origen='hibp' ORDER BY fecha_deteccion DESC LIMIT 12"
     ).fetchall()]
+    total_hibp = conn.execute("SELECT COUNT(*) FROM eventos WHERE publicado=1 AND origen='hibp'").fetchone()[0]
     return templates.TemplateResponse(request, "deepweb.html", {
-        "registros": registros, "grupos": grupos, "brechas_hibp": brechas_hibp,
+        "registros": registros, "grupos": grupos, "brechas_hibp": brechas_hibp, "total_hibp": total_hibp,
         "q": q, "pais": pais, "grupo": grupo,
+        "barras_grupos_svg": graficos.barras_horizontales_svg([(g["grupo"], g["c"]) for g in grupos[:6]], "#7c3aed", "Grupos ransomware"),
+        "barras_paises_svg": graficos.barras_horizontales_svg([(p["p"], p["c"]) for p in paises_top], "#0f766e", "Países más afectados"),
     })
 
 

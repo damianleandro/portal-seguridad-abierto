@@ -1,12 +1,16 @@
 {% extends "base.html" %}
-{% block titulo %}Concientización · Portal Abierto de Ciberseguridad{% endblock %}
+{% block titulo %}Concientización y Guías · Seguridad Abierta{% endblock %}
 {% block contenido %}
-<h1>Concientización y prevención cotidiana</h1>
-<p class="seccion__ayuda">Guías claras para reconocer engaños reales y saber exactamente qué hacer si ocurre un incidente.</p>
+<span class="kicker">ACADEMIA Y PREVENCIÓN COTIDIANA</span>
+<h1>Concientización sin jerga técnica</h1>
+<p class="seccion__ayuda">Guías claras separadas por situación real y un simulador práctico para entrenar el ojo contra estafas.
+  Referencias editoriales: <a href="https://www.incibe.es/ciudadania" rel="noopener noreferrer">INCIBE</a> ·
+  <a href="https://www.ccn-cert.cni.es/" rel="noopener noreferrer">CCN-CERT</a> ·
+  <a href="https://owasp.org/" rel="noopener noreferrer">OWASP</a>.</p>
 
-<div class="grilla">
+<div class="grilla grilla--dos">
   <article class="tarjeta tarjeta--actuar_hoy">
-    <p class="tarjeta__meta"><span class="etiqueta etiqueta--actuar_hoy">PRIMERAS 24 H</span></p>
+    <div class="tarjeta__grafica">{{ ilustracion_svg("sistema_operativo", "kev", "PRIMERAS 24 H")|safe }}</div>
     <h2 class="tarjeta__titulo">¿Sufriste una brecha o caíste en un enlace falso?</h2>
     <ol>
       <li>Desconectá el equipo de Internet si sospechás malware o ransomware.</li>
@@ -17,7 +21,7 @@
   </article>
 
   <article class="tarjeta tarjeta--actualizar_pronto">
-    <p class="tarjeta__meta"><span class="etiqueta etiqueta--actualizar_pronto">ESTAFA FRECUENTE</span></p>
+    <div class="tarjeta__grafica">{{ ilustracion_svg("mensajeria_oficina", "kev", "PHISHING Y QR")|safe }}</div>
     <h2 class="tarjeta__titulo">Phishing, smishing y QR falsos (quishing)</h2>
     <ul>
       <li><strong>Urgencia artificial:</strong> «tu cuenta se bloquea en 2 horas» o «paquete retenido».</li>
@@ -28,7 +32,7 @@
   </article>
 
   <article class="tarjeta tarjeta--informativo">
-    <p class="tarjeta__meta"><span class="etiqueta etiqueta--informativo">HÁBITOS CLAVE</span></p>
+    <div class="tarjeta__grafica">{{ ilustracion_svg("router_iot_vpn", "kev", "HOGAR Y CELULAR")|safe }}</div>
     <h2 class="tarjeta__titulo">4 medidas que bloquean la mayoría de los ataques</h2>
     <ol>
       <li><strong>Actualizar rápido</strong> navegador, celular y sistema operativo.</li>
@@ -37,9 +41,21 @@
       <li><strong>Copia de seguridad desconectada</strong> para tus fotos y documentos importantes.</li>
     </ol>
   </article>
+
+  <article class="tarjeta tarjeta--informativo">
+    <div class="tarjeta__grafica">{{ ilustracion_svg("ecosistema_software", "kev", "PYMES Y EQUIPOS")|safe }}</div>
+    <h2 class="tarjeta__titulo">Checklist rápido para pequeñas empresas</h2>
+    <ul>
+      <li>Confirmar siempre por teléfono cualquier cambio de cuenta bancaria (fraude del CEO).</li>
+      <li>Configurar <strong>SPF y DMARC</strong> en el dominio de correo (<a href="/autoauditoria#sec-web">comprobar ahora</a>).</li>
+      <li>Separar cuentas de administrador de cuentas de uso diario.</li>
+      <li>Probar la restauración de backups al menos una vez por trimestre.</li>
+    </ul>
+  </article>
 </div>
 
 <section class="panel">
+  <span class="kicker">SIMULADOR INTERACTIVO</span>
   <h2>Mini-test práctico: ¿detectás el engaño?</h2>
   <p class="seccion__ayuda">Elegí la opción más segura en estos 5 escenarios cotidianos.</p>
   <form id="form-phishing" class="cuestionario">
