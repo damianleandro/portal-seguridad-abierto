@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
-from . import analisis, autoauditoria, config, db, graficos, stix
+from . import analisis, autoauditoria, config, db, graficos, stix, verificadores
 from .clasificacion import CATEGORIAS, CATEGORIAS_POR_CLAVE, ETIQUETAS_NIVEL, NIVELES, calcular_nivel
 from .ecosistema import ECOSISTEMA, TOP_10_REPOS
 from .fichas import url_segura
@@ -41,7 +41,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="Portal Abierto de Ciberseguridad", version="0.3.0",
+app = FastAPI(title="Portal Abierto de Ciberseguridad", version="0.4.0",
               docs_url="/api/docs", redoc_url=None, lifespan=lifespan)
 if config.CORS_ORIGINS:
     app.add_middleware(
@@ -340,6 +340,11 @@ def resumen_semanal(request: Request, conn: sqlite3.Connection = Depends(get_con
     })
 
 
+@app.get("/verificacion", response_class=HTMLResponse)
+def pagina_verificacion(request: Request):
+    return templates.TemplateResponse(request, "verificacion.html", {"top10": TOP_10_REPOS})
+
+
 @app.get("/ecosistema", response_class=HTMLResponse)
 def pagina_ecosistema(request: Request):
     return templates.TemplateResponse(request, "ecosistema.html", {"top10": TOP_10_REPOS, "ecosistema": ECOSISTEMA})
@@ -432,6 +437,42 @@ def api_v1_cve(cve: str, conn: sqlite3.Connection = Depends(get_conn)):
         return stix.consultar_cve_enriquecido(conn, cve)
     except ValueError as exc:
         raise HTTPException(422, str(exc))
+
+
+class SolicitudCodigo(BaseModel):
+    archivo: str = Field("snippet.py", min_length=1, max_length=120)
+    codigo: str = Field(..., min_length=1, max_length=60_000)
+
+
+@app.post("/api/v1/verificar/codigo", tags=["Verificación Defensiva"])
+def api_verificar_codigo(body: SolicitudCodigo):
+    """Auditor estático de código, secretos y configuración (salida + SARIF 2.1.0)."""
+    return verificadores.auditar_codigo_estatico(body.codigo, nombre_archivo=body.archivo)
+
+
+class SolicitudHardening(BaseModel):
+    tipo: str = Field("package_json", pattern="^(package_json|dockerfile|config_web)$")
+    contenido: str = Field(..., min_length=2, max_length=60_000)
+
+
+@app.post("/api/v1/verificar/hardening", tags=["Verificación Defensiva"])
+def api_verificar_hardening(body: SolicitudHardening):
+    """Verificador Blue Team de endurecimiento anti-ingeniería inversa IA (inspirado en qybaihe/bla)."""
+    try:
+        return verificadores.verificar_hardening_blueteam(body.contenido, tipo=body.tipo)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+
+
+class SolicitudPipeline(BaseModel):
+    stack: str = Field("python", pattern="^(python|node|go|docker)$")
+    herramientas: list[str] = Field(default_factory=lambda: ["osv", "gitleaks", "trivy"])
+
+
+@app.post("/api/v1/verificar/pipeline", tags=["Verificación Defensiva"])
+def api_generar_pipeline(body: SolicitudPipeline):
+    """Genera un workflow YAML de GitHub Actions con controles de seguridad defensivos."""
+    return {"yaml": verificadores.generar_pipeline_ci(body.stack, body.herramientas)}
 
 
 @app.get("/api/alertas", tags=["Alertas"])

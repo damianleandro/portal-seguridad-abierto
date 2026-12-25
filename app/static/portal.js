@@ -392,4 +392,136 @@
       out.innerHTML = `<strong>Resultado: ${aciertos} de ${items.length} aciertos.</strong>${feedback}`;
     });
   }
+
+  // 9. Verificador de CVE en vivo (Vulnerability-Lookup + KEV)
+  const formCve = document.getElementById("form-cve");
+  if (formCve) {
+    formCve.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const cve = document.getElementById("cve-input").value.trim().toUpperCase();
+      const out = document.getElementById("cve-result");
+      out.className = "aviso";
+      out.textContent = `Consultando ${cve} en base local y CIRCL Vulnerability-Lookup…`;
+      try {
+        const r = await fetch(`/api/v1/cve/${encodeURIComponent(cve)}`);
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || "CVE inválido.");
+        let html = `<strong>${esc(data.cve)}</strong> `;
+        if (data.en_portal && data.local) {
+          out.className = "aviso aviso--peligro";
+          html += `<span class="etiqueta etiqueta--${esc(data.local.nivel.toLowerCase())}">${esc(data.local.nivel)}</span>`;
+          html += `<p><a href="/alertas/${encodeURIComponent(data.local.id_evento)}">${esc(data.local.titulo)}</a></p>`;
+          html += `<p class="meta">Origen: ${esc(data.local.origen.toUpperCase())}` +
+            (data.local.cvss != null ? ` · CVSS ${data.local.cvss}` : "") +
+            (data.local.epss != null ? ` · EPSS ${(data.local.epss * 100).toFixed(1)} %` : "") + `</p>`;
+        } else {
+          out.className = "aviso aviso--ok";
+          html += `<span class="chip">No figura en explotación activa KEV</span>`;
+        }
+        if (data.vulnerability_lookup?.descripcion) {
+          html += `<p>${esc(data.vulnerability_lookup.descripcion)}</p>`;
+        }
+        html += `<p class="meta"><a href="${esc(data.enlaces.vulnerability_lookup)}" rel="noopener noreferrer">Abrir en Vulnerability-Lookup</a> · ` +
+          `<a href="${esc(data.enlaces.nvd)}" rel="noopener noreferrer">Abrir en NVD</a> · <a href="/api/v1/stix">STIX 2.1</a></p>`;
+        out.innerHTML = html;
+      } catch (err) {
+        out.className = "aviso aviso--importante";
+        out.textContent = err.message;
+      }
+    });
+  }
+
+  // 10. Verificador Blue Team anti-ingeniería inversa IA (qybaihe/bla)
+  const formHard = document.getElementById("form-hardening");
+  if (formHard) {
+    formHard.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const tipo = document.getElementById("hard-tipo").value;
+      const contenido = document.getElementById("hard-contenido").value;
+      const out = document.getElementById("hard-result");
+      out.className = "aviso";
+      out.textContent = "Evaluando controles de endurecimiento Blue Team…";
+      try {
+        const r = await fetch("/api/v1/verificar/hardening", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tipo, contenido }),
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || "No se pudo evaluar el archivo.");
+        out.className = data.puntaje >= 80 ? "aviso aviso--ok" : data.puntaje >= 50 ? "aviso aviso--importante" : "aviso aviso--peligro";
+        let html = `<strong>Puntaje Blue Team: ${data.puntaje}/100 (${data.aprobados}/${data.total_controles} controles aprobados)</strong><ul>`;
+        for (const c of data.controles) {
+          html += `<li><strong>${c.ok ? "✓" : "✗"} ${esc(c.control)}:</strong> ${c.ok ? "Correcto" : esc(c.recomendacion)}</li>`;
+        }
+        html += `</ul><p class="meta">${esc(data.referencia)}</p>`;
+        out.innerHTML = html;
+      } catch (err) {
+        out.className = "aviso aviso--importante";
+        out.textContent = err.message;
+      }
+    });
+  }
+
+  // 11. Auditor estático de código y secretos
+  const formCod = document.getElementById("form-codigo");
+  if (formCod) {
+    formCod.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const archivo = document.getElementById("cod-archivo").value.trim() || "snippet.txt";
+      const codigo = document.getElementById("cod-texto").value;
+      const out = document.getElementById("cod-result");
+      out.className = "aviso";
+      out.textContent = "Ejecutando reglas estáticas defensivas…";
+      try {
+        const r = await fetch("/api/v1/verificar/codigo", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ archivo, codigo }),
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || "No se pudo auditar el código.");
+        if (!data.hallazgos.length) {
+          out.className = "aviso aviso--ok";
+          out.innerHTML = `<strong>Sin hallazgos críticos o altos</strong> en ${data.lineas_analizadas} línea(s) de <code>${esc(data.archivo)}</code> (puntaje 100/100).`;
+          return;
+        }
+        out.className = data.puntaje >= 60 ? "aviso aviso--importante" : "aviso aviso--peligro";
+        let html = `<strong>${data.total_hallazgos} hallazgo(s) en <code>${esc(data.archivo)}</code> · Puntaje ${data.puntaje}/100</strong><ul>`;
+        for (const h of data.hallazgos) {
+          html += `<li><strong>[${esc(h.severidad)} · ${esc(h.regla)}] Línea ${h.linea}:</strong> ${esc(h.mensaje)} <em>${esc(h.remediacion)}</em></li>`;
+        }
+        html += `</ul><p class="meta">${esc(data.fuente)}</p>`;
+        out.innerHTML = html;
+      } catch (err) {
+        out.className = "aviso aviso--importante";
+        out.textContent = err.message;
+      }
+    });
+  }
+
+  // 12. Generador de pipeline CI/CD
+  const formPipe = document.getElementById("form-pipeline");
+  if (formPipe) {
+    formPipe.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const stack = document.getElementById("pipe-stack").value;
+      const herramientas = Array.from(formPipe.querySelectorAll('input[name="pipe-herr"]:checked')).map((i) => i.value);
+      const out = document.getElementById("pipe-result");
+      try {
+        const r = await fetch("/api/v1/verificar/pipeline", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ stack, herramientas }),
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || "No se pudo generar el pipeline.");
+        out.className = "aviso aviso--ok";
+        out.innerHTML = `<strong>Workflow generado (.github/workflows/verificacion-seguridad.yml):</strong><pre><code>${esc(data.yaml)}</code></pre>`;
+      } catch (err) {
+        out.className = "aviso aviso--importante";
+        out.textContent = err.message;
+      }
+    });
+  }
 })();

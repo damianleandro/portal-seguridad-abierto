@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block titulo %}Centro de Verificación y Orquestación · Seguridad Abierta{% endblock %}
+{% block contenido %}
+<div class="encabezado-flex">
+  <div>
+    <span class="kicker">ORQUESTACIÓN DEFENSIVA · TOP 10 OPEN SOURCE</span>
+    <h1>Centro de Verificación</h1>
+    <p class="seccion__ayuda">Nuevas herramientas prácticas construidas sobre los 10 repositorios clave para verificar CVEs, código, endurecimiento Blue Team y pipelines CI/CD.
+      <strong>Todo análisis es pasivo/estático y no almacena secretos ni código.</strong></p>
+  </div>
+  <div class="acciones-fila">
+    <a class="boton boton--secundario" href="/api/v1/stix">Exportar STIX 2.1 (OpenCTI)</a>
+    <a class="boton boton--secundario" href="/ecosistema">Ver Top 10 →</a>
+  </div>
+</div>
+
+<div class="dos-columnas">
+  <section class="panel">
+    <h2>1. Verificador de CVE en vivo (Vulnerability-Lookup + KEV)</h2>
+    <p class="seccion__ayuda">Cruza cualquier CVE con nuestra base local (CISA KEV, ENISA EUVD, EPSS) y consulta en tiempo real a <a href="https://vulnerability.circl.lu/" rel="noopener noreferrer">CIRCL Vulnerability-Lookup</a>.</p>
+    <form id="form-cve" class="formulario">
+      <label class="ancho">Identificador CVE
+        <input id="cve-input" type="text" required pattern="CVE-\d{4}-\d{4,}" placeholder="Ej. CVE-2021-44228">
+      </label>
+      <div class="acciones-fila ancho">
+        <button class="boton" type="submit">Verificar CVE</button>
+        <button class="boton boton--secundario" type="button" data-ejemplo-input="cve-input" data-ejemplo-valor="CVE-2021-44228">Probar Log4Shell</button>
+      </div>
+    </form>
+    <div id="cve-result" role="status" aria-live="polite"></div>
+    <p class="meta">Repositorios aplicados: <code>vulnerability-lookup/vulnerability-lookup</code> + <code>OpenCTI-Platform/opencti</code>.</p>
+  </section>
+
+  <section class="panel">
+    <h2>2. Verificador Blue Team anti-ingeniería inversa IA</h2>
+    <p class="seccion__ayuda">Inspirado en <a href="https://github.com/qybaihe/bla" rel="noopener noreferrer">qybaihe/bla</a>: evalúa <code>package.json</code>, <code>Dockerfile</code> o configuraciones web frente a fuga de source maps, secretos y depuración.</p>
+    <form id="form-hardening" class="formulario">
+      <label>Tipo de archivo
+        <select id="hard-tipo">
+          <option value="package_json">package.json (Node / Electron)</option>
+          <option value="dockerfile">Dockerfile</option>
+          <option value="config_web">Configuración Web (Vite / Next / .env)</option>
+        </select>
+      </label>
+      <label class="ancho">Contenido a verificar
+        <textarea id="hard-contenido" rows="5" required placeholder='{"scripts":{"start":"node --inspect app.js","build":"vite build --sourcemap"}}'></textarea>
+      </label>
+      <div class="acciones-fila ancho">
+        <button class="boton" type="submit">Evaluar endurecimiento</button>
+        <button class="boton boton--secundario" type="button" data-ejemplo-input="hard-contenido" data-ejemplo-valor='{"scripts":{"start":"node --inspect app.js","build":"vite build --sourcemap"},"dependencies":{"electron":"33.0.0"}}'>Cargar ejemplo</button>
+      </div>
+    </form>
+    <div id="hard-result" role="status" aria-live="polite"></div>
+    <p class="meta">Repositorio aplicado: <code>qybaihe/bla</code> + OWASP Application Hardening.</p>
+  </section>
+</div>
+
+<section class="panel">
+  <h2>3. Auditor estático de código, secretos y configuración (SARIF 2.1.0)</h2>
+  <p class="seccion__ayuda">Inspirado en <code>cloudflare/security-audit-skill</code>, <code>Gitleaks</code> y <code>Semgrep</code>: detecta secretos literales (sin mostrar el valor), <code>eval/exec</code>, <code>shell=True</code>, SQLi, XSS, TLS deshabilitado, <code>USER root</code> y GitHub Actions sin SHA.</p>
+  <form id="form-codigo" class="formulario">
+    <label>Nombre de archivo
+      <input id="cod-archivo" type="text" value="app.py" maxlength="120">
+    </label>
+    <label class="ancho">Código o configuración a auditar
+      <textarea id="cod-texto" rows="6" required placeholder="Pegá un fragmento de Python, JS/TS, Dockerfile o YAML…"></textarea>
+    </label>
+    <div class="acciones-fila ancho">
+      <button class="boton" type="submit">Auditar código</button>
+      <button class="boton boton--secundario" type="button" data-ejemplo-input="cod-texto" data-ejemplo-valor="DEBUG = True&#10;api_key = 'ejemplo_secreto_largo_1234'&#10;subprocess.run(cmd, shell=True)&#10;requests.get(url, verify=False)">Cargar ejemplo</button>
+    </div>
+  </form>
+  <div id="cod-result" role="status" aria-live="polite"></div>
+</section>
+
+<section class="panel">
+  <h2>4. Generador de pipeline CI/CD defensivo (GitHub Actions)</h2>
+  <p class="seccion__ayuda">Genera un workflow YAML listo para tu repositorio propio orquestando <code>osv-scanner</code>, <code>Gitleaks</code>, <code>Trivy</code>, <code>Semgrep</code>, <code>qybaihe/bla</code> y gates controlados de <em>staging</em> (solo activos autorizados).</p>
+  <form id="form-pipeline" class="formulario">
+    <label>Stack principal
+      <select id="pipe-stack">
+        <option value="python">Python</option>
+        <option value="node">Node.js / TypeScript</option>
+        <option value="go">Go</option>
+        <option value="docker">Docker / Contenedores</option>
+      </select>
+    </label>
+    <fieldset class="pregunta ancho">
+      <legend>Herramientas a orquestar</legend>
+      <label><input type="checkbox" name="pipe-herr" value="osv" checked> osv-scanner (SCA)</label>
+      <label><input type="checkbox" name="pipe-herr" value="gitleaks" checked> Gitleaks (secretos)</label>
+      <label><input type="checkbox" name="pipe-herr" value="trivy" checked> Trivy (contenedores/FS)</label>
+      <label><input type="checkbox" name="pipe-herr" value="semgrep"> Semgrep (SAST)</label>
+      <label><input type="checkbox" name="pipe-herr" value="bla"> qybaihe/bla (Blue Team)</label>
+      <label><input type="checkbox" name="pipe-herr" value="staging"> Gate en staging propio (nuclei/strix/shannon)</label>
+    </fieldset>
+    <button class="boton" type="submit">Generar workflow YAML</button>
+  </form>
+  <div id="pipe-result" role="status" aria-live="polite"></div>
+  <p class="meta">También podés ejecutar el orquestador local del repositorio: <code>python -m scripts.orquestar_verificacion --objetivo . --salida ./reportes_verificacion</code> (genera Markdown, SARIF 2.1.0 y DefectDojo JSON).</p>
+</section>
+{% endblock %}

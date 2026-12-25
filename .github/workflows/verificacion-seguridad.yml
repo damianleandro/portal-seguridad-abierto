@@ -1,0 +1,38 @@
+name: Verificacion de Seguridad y Pruebas
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  pruebas-y-verificacion:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias fijadas
+        run: pip install -r requirements-dev.txt
+
+      - name: Ejecutar pruebas unitarias e integracion
+        run: python -m pytest tests -q
+
+      - name: Ejecutar orquestador defensivo (SARIF + DefectDojo + Markdown)
+        run: python -m scripts.orquestar_verificacion --objetivo . --salida ./reportes_verificacion --fail-on CRÍTICA
+
+      - name: Subir SARIF a GitHub Code Scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@2d92c1c2e6f3d0b5a4d7b2f8c7a9b6e5d4c3b2a1 # reemplazar por SHA vigente si cambia
+        continue-on-error: true
+        with:
+          sarif_file: reportes_verificacion/resultados.sarif.json
