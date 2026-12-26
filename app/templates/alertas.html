@@ -26,6 +26,13 @@
       {% for k, v in ORIGENES_ETIQUETA.items() %}<option value="{{ k }}" {% if k == origen %}selected{% endif %}>{{ v }}</option>{% endfor %}
     </select>
   </label>
+  <label>País / Región
+    <select name="pais">
+      <option value="">Todos</option>
+      <option value="HISPANO" {% if pais == 'HISPANO' %}selected{% endif %}>🇪🇸🌎 España y LATAM</option>
+      {% for cod, nom in PAISES_CATALOGO %}<option value="{{ cod }}" {% if cod == pais %}selected{% endif %}>{{ nom }}</option>{% endfor %}
+    </select>
+  </label>
   <button class="boton" type="submit">Filtrar</button>
 </form>
 <p class="meta">{{ total }} resultado{{ "s" if total != 1 }}</p>
@@ -34,7 +41,7 @@
 {% else %}<p class="vacio">No encontramos alertas con esos filtros.</p>{% endif %}
 {% if paginas > 1 %}
 <nav class="paginacion" aria-label="Paginación">
-  {% set base = "/alertas?q=" ~ (q|urlencode) ~ "&nivel=" ~ nivel ~ "&categoria=" ~ categoria ~ "&origen=" ~ origen %}
+  {% set base = "/alertas?q=" ~ (q|urlencode) ~ "&nivel=" ~ nivel ~ "&categoria=" ~ categoria ~ "&origen=" ~ origen ~ "&pais=" ~ pais %}
   {% if pagina > 1 %}<a class="boton boton--secundario" href="{{ base }}&pagina={{ pagina - 1 }}">← Anterior</a>{% endif %}
   <span>Página {{ pagina }} de {{ paginas }}</span>
   {% if pagina < paginas %}<a class="boton boton--secundario" href="{{ base }}&pagina={{ pagina + 1 }}">Siguiente →</a>{% endif %}

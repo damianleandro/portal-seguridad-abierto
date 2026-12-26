@@ -17,7 +17,7 @@ from typing import Iterable
 import httpx
 
 from . import config
-from .clasificacion import calcular_nivel, detectar_categoria
+from .clasificacion import calcular_nivel, detectar_categoria, detectar_pais
 from .fichas import ficha_euvd, ficha_hibp, ficha_kev, url_segura
 
 log = logging.getLogger(__name__)
@@ -191,12 +191,12 @@ def guardar_euvd(conn: sqlite3.Connection, items: list[dict]) -> dict:
             INSERT INTO eventos (
                 id_evento, origen, cve, titulo, proveedor, producto, categoria, tecnologias_afectadas,
                 descripcion_tecnica, fecha_deteccion, ransomware, explotacion_activa, estado_verificacion,
-                cvss, epss, nivel, fuente_oficial_url, referencias, que_paso, te_afecta, que_hacer,
+                cvss, epss, nivel, pais, fuente_oficial_url, referencias, que_paso, te_afecta, que_hacer,
                 publicado, creado_en, actualizado_en
             ) VALUES (?, 'euvd', ?, ?, ?, ?, ?, ?, ?, ?, 0, 'sí', 'explotacion_confirmada',
-                      ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+                      ?, ?, ?, 'EU', ?, ?, ?, ?, ?, 1, ?, ?)
             ON CONFLICT(id_evento) DO UPDATE SET
-                cvss=excluded.cvss, epss=excluded.epss, nivel=excluded.nivel,
+                cvss=excluded.cvss, epss=excluded.epss, nivel=excluded.nivel, pais=excluded.pais,
                 descripcion_tecnica=excluded.descripcion_tecnica, actualizado_en=excluded.actualizado_en
             """,
             (
@@ -235,6 +235,7 @@ def guardar_hibp(conn: sqlite3.Connection, breaches: list[dict], limite: int | N
             continue
         f = ficha_hibp(b)
         cat = detectar_categoria(b.get("Title"), b.get("Domain"))
+        pais = detectar_pais(b.get("Domain"), f"{b.get('Title', '')} {b.get('Description', '')}")
         if f["masiva_critica"]:
             nivel = "ACTUAR_HOY"
         elif f["grave"]:
@@ -246,17 +247,17 @@ def guardar_hibp(conn: sqlite3.Connection, breaches: list[dict], limite: int | N
             """
             INSERT INTO eventos (
                 id_evento, origen, cve, titulo, proveedor, producto, categoria, tecnologias_afectadas,
-                fecha_deteccion, ransomware, explotacion_activa, estado_verificacion, nivel,
+                fecha_deteccion, ransomware, explotacion_activa, estado_verificacion, nivel, pais,
                 fuente_oficial_url, referencias, que_paso, te_afecta, que_hacer, publicado,
                 creado_en, actualizado_en
-            ) VALUES (?, 'hibp', NULL, ?, ?, ?, ?, ?, ?, 0, 'no', 'brecha_confirmada', ?, ?, ?, ?, ?, ?, 1, ?, ?)
+            ) VALUES (?, 'hibp', NULL, ?, ?, ?, ?, ?, ?, 0, 'no', 'brecha_confirmada', ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
             ON CONFLICT(id_evento) DO UPDATE SET
-                titulo=excluded.titulo, nivel=excluded.nivel, que_paso=excluded.que_paso,
+                titulo=excluded.titulo, nivel=excluded.nivel, pais=excluded.pais, que_paso=excluded.que_paso,
                 te_afecta=excluded.te_afecta, que_hacer=excluded.que_hacer, actualizado_en=excluded.actualizado_en
             """,
             (
                 f"hibp-{slug}", f["titulo"], b.get("Title") or slug, b.get("Domain") or "",
-                cat.clave, b.get("Domain") or b.get("Title") or slug, fecha, nivel,
+                cat.clave, b.get("Domain") or b.get("Title") or slug, fecha, nivel, pais,
                 f["fuente_oficial_url"], json.dumps(f["referencias"]), f["que_paso"],
                 json.dumps(f["te_afecta"], ensure_ascii=False), json.dumps(f["que_hacer"], ensure_ascii=False),
                 ts, ts,

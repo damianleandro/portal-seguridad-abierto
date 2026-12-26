@@ -88,3 +88,67 @@ def calcular_nivel(
     if activa or (cvss is not None and cvss >= config.CVSS_UMBRAL_GRAVE) or epss_alto(epss):
         return "ACTUALIZAR_PRONTO"
     return "INFORMATIVO"
+
+
+PAISES_CATALOGO: tuple[tuple[str, str], ...] = (
+    ("GLOBAL", "🌍 Global"),
+    ("EU", "🇪🇺 Unión Europea"),
+    ("ES", "🇪🇸 España"),
+    ("AR", "🇦🇷 Argentina"),
+    ("MX", "🇲🇽 México"),
+    ("CO", "🇨🇴 Colombia"),
+    ("CL", "🇨🇱 Chile"),
+    ("PE", "🇵🇪 Perú"),
+    ("UY", "🇺🇾 Uruguay"),
+    ("BR", "🇧🇷 Brasil"),
+    ("LATAM", "🌎 Latinoamérica"),
+    ("US", "🇺🇸 Estados Unidos"),
+    ("FR", "🇫🇷 Francia"),
+    ("DE", "🇩🇪 Alemania"),
+    ("GB", "🇬🇧 Reino Unido"),
+    ("IT", "🇮🇹 Italia"),
+    ("CA", "🇨🇦 Canadá"),
+    ("AU", "🇦🇺 Australia"),
+    ("JP", "🇯🇵 Japón"),
+)
+
+PAISES_POR_CODIGO: dict[str, str] = dict(PAISES_CATALOGO)
+PAISES_HISPANO_EVENTOS: tuple[str, ...] = ("ES", "AR", "MX", "CO", "CL", "PE", "UY", "LATAM")
+
+_TLD_PAIS: dict[str, str] = {
+    ".es": "ES", ".ar": "AR", ".mx": "MX", ".co": "CO", ".cl": "CL", ".pe": "PE", ".uy": "UY",
+    ".br": "BR", ".fr": "FR", ".de": "DE", ".uk": "GB", ".it": "IT", ".ca": "CA", ".au": "AU",
+    ".jp": "JP", ".us": "US", ".gov": "US", ".eu": "EU",
+}
+
+_PATRONES_PAIS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\b(?:spain|spanish|españa|español[ae]?)\b", re.IGNORECASE), "ES"),
+    (re.compile(r"\b(?:argentin[ao]|buenos aires)\b", re.IGNORECASE), "AR"),
+    (re.compile(r"\b(?:mexico|méxico|mexican[ao]?)\b", re.IGNORECASE), "MX"),
+    (re.compile(r"\b(?:colombia|colombian[ao]?)\b", re.IGNORECASE), "CO"),
+    (re.compile(r"\b(?:chile|chilen[ao]?)\b", re.IGNORECASE), "CL"),
+    (re.compile(r"\b(?:brazil|brasil|brazilian)\b", re.IGNORECASE), "BR"),
+    (re.compile(r"\b(?:france|french|francia)\b", re.IGNORECASE), "FR"),
+    (re.compile(r"\b(?:germany|german|alemania)\b", re.IGNORECASE), "DE"),
+    (re.compile(r"\b(?:united kingdom|british|reino unido)\b", re.IGNORECASE), "GB"),
+    (re.compile(r"\b(?:italy|italian|italia)\b", re.IGNORECASE), "IT"),
+    (re.compile(r"\b(?:canada|canadian|canadá)\b", re.IGNORECASE), "CA"),
+    (re.compile(r"\b(?:australia|australian)\b", re.IGNORECASE), "AU"),
+    (re.compile(r"\b(?:japan|japanese|japón)\b", re.IGNORECASE), "JP"),
+    (re.compile(r"\b(?:united states|u\.s\.|american)\b", re.IGNORECASE), "US"),
+    (re.compile(r"\b(?:european union|enisa|unión europea)\b", re.IGNORECASE), "EU"),
+)
+
+
+def detectar_pais(dominio: str | None = None, texto: str | None = None, defecto: str = "GLOBAL") -> str:
+    """Determina código de país/región por ccTLD del dominio o mención explícita en la descripción."""
+    dom = (dominio or "").strip().lower().rstrip(".")
+    for sufijo, cod in _TLD_PAIS.items():
+        if dom.endswith(sufijo):
+            return cod
+    if texto:
+        for patron, cod in _PATRONES_PAIS:
+            if patron.search(texto):
+                return cod
+    return defecto
+

@@ -39,3 +39,29 @@ def test_endpoints_correo_y_herramientas(app_client):
         "cuerpo": "Entre en http://192.0.2.1/login",
     })
     assert r.status_code == 200 and r.json()["veredicto"] == "ALTO_RIESGO"
+
+
+def test_deteccion_y_filtro_por_pais(app_client):
+    from app import db, ingesta
+    from app.clasificacion import detectar_pais
+
+    assert detectar_pais("tienda.es", "") == "ES"
+    assert detectar_pais("ccijp.fr", "") == "FR"
+    assert detectar_pais("example.com", "Breach affecting users in Argentina") == "AR"
+    assert detectar_pais("example.com", "Global service") == "GLOBAL"
+
+    with db.sesion() as conn:
+        ingesta.guardar_hibp(conn, [
+            {"Name": "SitioES", "Title": "Sitio España", "Domain": "sitio.es", "BreachDate": "2026-12-20",
+             "PwnCount": 10000, "DataClasses": ["Email addresses"], "IsVerified": True,
+             "IsFabricated": False, "IsSpamList": False, "IsRetired": False},
+            {"Name": "SitioFR", "Title": "Sitio Francia", "Domain": "sitio.fr", "BreachDate": "2026-12-20",
+             "PwnCount": 10000, "DataClasses": ["Email addresses"], "IsVerified": True,
+             "IsFabricated": False, "IsSpamList": False, "IsRetired": False},
+        ])
+    es = app_client.get("/api/alertas?pais=ES").json()
+    assert es["total"] == 1 and es["alertas"][0]["pais"] == "ES"
+    hisp = app_client.get("/api/alertas?pais=HISPANO").json()
+    assert hisp["total"] == 1
+    assert app_client.get("/alertas?pais=ES").status_code == 200
+

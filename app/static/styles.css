@@ -129,7 +129,7 @@ pre { background: var(--fondo); padding: .75rem; border-radius: 10px; overflow-x
 
 /* Tabs temáticas */
 .tabs { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: 1rem; }
-.tab { font: inherit; font-size: .88rem; font-weight: 600; padding: .48rem .9rem; border-radius: 999px; border: 1px solid var(--borde); background: var(--superficie); color: var(--suave); cursor: pointer; }
+.tab { font: inherit; font-size: .88rem; font-weight: 600; padding: .48rem .9rem; border-radius: 999px; border: 1px solid var(--borde); background: var(--superficie); color: var(--suave); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
 .tab:hover { border-color: var(--acento); color: var(--acento); }
 .tab--activa { background: var(--acento); color: #fff; border-color: var(--acento); }
 .subtitulo-bloque { font-size: 1.12rem; color: var(--suave); margin: 1.25rem 0 .65rem; padding-left: .6rem; border-left: 4px solid var(--acento); }

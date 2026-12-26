@@ -21,7 +21,10 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
 from . import analisis, autoauditoria, config, correo, db, graficos, stix, verificadores
-from .clasificacion import CATEGORIAS, CATEGORIAS_POR_CLAVE, ETIQUETAS_NIVEL, NIVELES, calcular_nivel
+from .clasificacion import (
+    CATEGORIAS, CATEGORIAS_POR_CLAVE, ETIQUETAS_NIVEL, NIVELES,
+    PAISES_CATALOGO, PAISES_HISPANO_EVENTOS, PAISES_POR_CODIGO, calcular_nivel,
+)
 from .ecosistema import ECOSISTEMA, TOP_10_REPOS
 from .fichas import url_segura
 from .fuentes import FUENTES_PRIMARIAS
@@ -91,6 +94,7 @@ templates.env.filters["porcentaje"] = _porcentaje
 templates.env.globals.update(
     ETIQUETAS_NIVEL=ETIQUETAS_NIVEL, CATEGORIAS=CATEGORIAS, CATEGORIAS_POR_CLAVE=CATEGORIAS_POR_CLAVE,
     NIVELES=NIVELES, ESTADOS_VERIFICACION=ESTADOS_VERIFICACION, ORIGENES_ETIQUETA=ORIGENES_ETIQUETA,
+    PAISES_CATALOGO=PAISES_CATALOGO, PAISES_POR_CODIGO=PAISES_POR_CODIGO,
     HERRAMIENTAS=analisis.HERRAMIENTAS, ESTADOS_HALLAZGO=analisis.ESTADOS, EPSS_UMBRAL=config.EPSS_UMBRAL_ALTO,
     ilustracion_svg=graficos.ilustracion_categoria_svg,
 )
@@ -107,6 +111,8 @@ def evento_a_dict(fila: sqlite3.Row) -> dict:
     d["categoria_nombre"] = CATEGORIAS_POR_CLAVE.get(d["categoria"], CATEGORIAS_POR_CLAVE["otro"]).nombre
     d["estado_nombre"] = ESTADOS_VERIFICACION.get(d["estado_verificacion"], d["estado_verificacion"])
     d["origen_nombre"] = ORIGENES_ETIQUETA.get(d["origen"], d["origen"])
+    d["pais"] = d.get("pais") or "GLOBAL"
+    d["pais_nombre"] = PAISES_POR_CODIGO.get(d["pais"], d["pais"])
     return d
 
 
@@ -164,7 +170,8 @@ def ultima_ingesta(conn: sqlite3.Connection) -> sqlite3.Row | None:
 
 
 def buscar_eventos(conn: sqlite3.Connection, *, q: str = "", nivel: str = "", categoria: str = "",
-                   origen: str = "", pagina: int = 1, por_pagina: int = POR_PAGINA, solo_publicados: bool = True):
+                   origen: str = "", pais: str = "", pagina: int = 1, por_pagina: int = POR_PAGINA,
+                   solo_publicados: bool = True):
     where, params = [], []
     if solo_publicados:
         where.append("publicado = 1")
@@ -177,6 +184,13 @@ def buscar_eventos(conn: sqlite3.Connection, *, q: str = "", nivel: str = "", ca
     if origen in ORIGENES_ETIQUETA:
         where.append("origen = ?")
         params.append(origen)
+    pais_u = (pais or "").strip().upper()
+    if pais_u == "HISPANO":
+        where.append(f"pais IN ({','.join('?' * len(PAISES_HISPANO_EVENTOS))})")
+        params.extend(PAISES_HISPANO_EVENTOS)
+    elif pais_u in PAISES_POR_CODIGO:
+        where.append("pais = ?")
+        params.append(pais_u)
     if q:
         where.append("(cve LIKE ? OR titulo LIKE ? OR proveedor LIKE ? OR producto LIKE ? OR tecnologias_afectadas LIKE ?)")
         params += [f"%{q}%"] * 5
@@ -248,12 +262,14 @@ def portada(request: Request, conn: sqlite3.Connection = Depends(get_conn)):
 
 @app.get("/alertas", response_class=HTMLResponse)
 def listado(request: Request, q: str = Query("", max_length=100), nivel: str = "", categoria: str = "",
-            origen: str = "", pagina: int = Query(1, ge=1, le=10_000), conn: sqlite3.Connection = Depends(get_conn)):
-    total, eventos = buscar_eventos(conn, q=q.strip(), nivel=nivel, categoria=categoria, origen=origen, pagina=pagina)
+            origen: str = "", pais: str = "", pagina: int = Query(1, ge=1, le=10_000),
+            conn: sqlite3.Connection = Depends(get_conn)):
+    total, eventos = buscar_eventos(conn, q=q.strip(), nivel=nivel, categoria=categoria,
+                                    origen=origen, pais=pais, pagina=pagina)
     paginas = max(1, -(-total // POR_PAGINA))
     return templates.TemplateResponse(request, "alertas.html", {
         "eventos": eventos, "total": total, "pagina": pagina, "paginas": paginas,
-        "q": q, "nivel": nivel, "categoria": categoria, "origen": origen,
+        "q": q, "nivel": nivel, "categoria": categoria, "origen": origen, "pais": pais.upper(),
     })
 
 
@@ -552,10 +568,10 @@ def api_analizar_correo_sospechoso(body: SolicitudCorreoSospechoso):
 
 @app.get("/api/alertas", tags=["Alertas"])
 def api_alertas(q: str = Query("", max_length=100), nivel: str = "", categoria: str = "", origen: str = "",
-                pagina: int = Query(1, ge=1, le=10_000), por_pagina: int = Query(50, ge=1, le=200),
+                pais: str = "", pagina: int = Query(1, ge=1, le=10_000), por_pagina: int = Query(50, ge=1, le=200),
                 conn: sqlite3.Connection = Depends(get_conn)):
     total, eventos = buscar_eventos(conn, q=q.strip(), nivel=nivel, categoria=categoria, origen=origen,
-                                    pagina=pagina, por_pagina=por_pagina)
+                                    pais=pais, pagina=pagina, por_pagina=por_pagina)
     for e in eventos:
         e.pop("publicado", None)
     return {"total": total, "pagina": pagina, "por_pagina": por_pagina, "alertas": eventos}
@@ -714,8 +730,9 @@ def admin_crear_evento(
     te_afecta: str = Form(..., max_length=2000), que_hacer: str = Form(..., max_length=2000),
     tecnologias_afectadas: str = Form("", max_length=300), cve: str = Form("", max_length=30),
     cvss: str = Form(""), epss: str = Form(""), referencias: str = Form("", max_length=3000),
-    fecha_parche: str = Form(""), filtracion_masiva: bool = Form(False),
+    fecha_parche: str = Form(""), pais: str = Form("GLOBAL"), filtracion_masiva: bool = Form(False),
 ):
+    pais_cod = pais.strip().upper() if pais.strip().upper() in PAISES_POR_CODIGO else "GLOBAL"
     if categoria not in CATEGORIAS_POR_CLAVE:
         raise HTTPException(422, "Categoría inválida.")
     if estado_verificacion not in ESTADOS_VERIFICACION:
@@ -746,11 +763,11 @@ def admin_crear_evento(
     id_evento = f"man-{datetime.now(timezone.utc):%Y%m%d}-{secrets.token_hex(3)}"
     conn.execute(
         """INSERT INTO eventos (id_evento, origen, cve, titulo, categoria, tecnologias_afectadas,
-           fecha_deteccion, fecha_parche, explotacion_activa, estado_verificacion, cvss, epss, nivel,
+           fecha_deteccion, fecha_parche, explotacion_activa, estado_verificacion, cvss, epss, nivel, pais,
            fuente_oficial_url, referencias, que_paso, te_afecta, que_hacer, publicado, creado_en, actualizado_en)
-           VALUES (?, 'manual', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)""",
+           VALUES (?, 'manual', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)""",
         (id_evento, cve or None, titulo.strip(), categoria, tecnologias_afectadas.strip(), ts[:10],
-         fecha_parche or None, explotacion_activa, estado_verificacion, cvss_v, epss_v, nivel,
+         fecha_parche or None, explotacion_activa, estado_verificacion, cvss_v, epss_v, nivel, pais_cod,
          fuente_oficial_url.strip(), json.dumps(refs), que_paso.strip(),
          json.dumps(afecta, ensure_ascii=False), json.dumps(hacer, ensure_ascii=False), ts, ts),
     )

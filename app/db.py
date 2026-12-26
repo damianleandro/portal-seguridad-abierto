@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS eventos (
     epss_percentil        REAL,
     epss_fecha            TEXT,
     nivel                 TEXT NOT NULL CHECK (nivel IN ('ACTUAR_HOY', 'ACTUALIZAR_PRONTO', 'INFORMATIVO')),
+    pais                  TEXT NOT NULL DEFAULT 'GLOBAL',
     fuente_oficial_url    TEXT NOT NULL,
     referencias           TEXT NOT NULL DEFAULT '[]',
     que_paso              TEXT NOT NULL,
@@ -45,6 +46,7 @@ CREATE INDEX IF NOT EXISTS idx_eventos_nivel ON eventos(nivel);
 CREATE INDEX IF NOT EXISTS idx_eventos_fecha ON eventos(fecha_deteccion);
 CREATE INDEX IF NOT EXISTS idx_eventos_cve ON eventos(cve);
 CREATE INDEX IF NOT EXISTS idx_eventos_origen ON eventos(origen);
+CREATE INDEX IF NOT EXISTS idx_eventos_pais ON eventos(pais);
 
 CREATE TABLE IF NOT EXISTS brechas_deepweb (
     id_registro     TEXT PRIMARY KEY,
@@ -112,17 +114,20 @@ def conectar(db_path: Path | None = None) -> sqlite3.Connection:
 
 
 def _migrar_eventos_si_necesario(conn: sqlite3.Connection) -> None:
-    """Si la tabla `eventos` fue creada con el CHECK antiguo ('kev','manual'), la recrea conservando datos."""
+    """Actualiza tablas antiguas conservando datos (CHECK de origen y columna pais)."""
     row = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='eventos'").fetchone()
-    if row and "'euvd'" not in (row["sql"] or ""):
-        conn.executescript("""
-            ALTER TABLE eventos RENAME TO eventos_v1;
-        """)
+    if not row:
+        return
+    if "'euvd'" not in (row["sql"] or ""):
+        conn.executescript("ALTER TABLE eventos RENAME TO eventos_v1;")
         conn.executescript(ESQUEMA)
         cols = [r["name"] for r in conn.execute("PRAGMA table_info(eventos_v1)").fetchall()]
         col_list = ", ".join(cols)
         conn.execute(f"INSERT INTO eventos ({col_list}) SELECT {col_list} FROM eventos_v1")
         conn.execute("DROP TABLE eventos_v1")
+    cols_actuales = {r["name"] for r in conn.execute("PRAGMA table_info(eventos)").fetchall()}
+    if "pais" not in cols_actuales:
+        conn.execute("ALTER TABLE eventos ADD COLUMN pais TEXT NOT NULL DEFAULT 'GLOBAL'")
 
 
 def inicializar(db_path: Path | None = None) -> None:

@@ -30,6 +30,7 @@
           <p class="tarjeta__meta">
             <span class="etiqueta etiqueta--{{ e.nivel|lower }}">{{ e.etiqueta }}</span>
             <span class="chip">{{ e.origen_nombre }}</span>
+            <span class="chip">{{ e.pais_nombre }}</span>
             <time datetime="{{ e.fecha_deteccion }}">{{ e.fecha_deteccion|fecha }}</time>
           </p>
           <h2 class="slide__titulo"><a href="/alertas/{{ e.id_evento|urlencode }}">{{ e.titulo }}</a></h2>
@@ -63,6 +64,17 @@
     <p class="meta">{{ total }} fichas verificadas · Actualizado {{ ingesta.finalizado_en|fecha if ingesta else "pendiente" }}</p>
   </aside>
 </section>
+
+<nav class="tabs" aria-label="Filtrar noticias por país o región">
+  <a class="tab" href="/alertas?pais=ES">🇪🇸 España</a>
+  <a class="tab" href="/alertas?pais=HISPANO">🇪🇸🌎 España y LATAM</a>
+  <a class="tab" href="/alertas?pais=EU">🇪🇺 Unión Europea</a>
+  <a class="tab" href="/alertas?pais=US">🇺🇸 Estados Unidos</a>
+  <a class="tab" href="/alertas?pais=FR">🇫🇷 Francia</a>
+  <a class="tab" href="/alertas?pais=DE">🇩🇪 Alemania</a>
+  <a class="tab" href="/alertas?pais=GB">🇬🇧 Reino Unido</a>
+  <a class="tab" href="/alertas?pais=GLOBAL">🌍 Global</a>
+</nav>
 
 <section class="bloque-seccion bloque-seccion--rojo" aria-labelledby="t-hoy">
   <div class="bloque-seccion__cabecera">

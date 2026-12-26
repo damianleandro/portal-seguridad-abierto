@@ -29,6 +29,9 @@
     <label>Tecnología
       <select name="categoria" required>{% for c in CATEGORIAS %}<option value="{{ c.clave }}">{{ c.nombre }}</option>{% endfor %}</select>
     </label>
+    <label>País / Región
+      <select name="pais">{% for cod, nom in PAISES_CATALOGO %}<option value="{{ cod }}">{{ nom }}</option>{% endfor %}</select>
+    </label>
     <label>Estado de verificación
       <select name="estado_verificacion" required>{% for k, v in ESTADOS_VERIFICACION.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
     </label>
