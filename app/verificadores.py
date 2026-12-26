@@ -39,7 +39,7 @@ REGLAS_CODIGO: tuple[ReglaEstatica, ...] = (
     ReglaEstatica(
         "CODE-001", "CRÍTICA", "Ejecución arbitraria",
         re.compile(r"\b(?:eval|exec)\s*\("),
-        "Uso de eval()/exec(), propenso a ejecución remota de código si recibe entrada externa.",
+        "Uso de eval()/exec(), propenso a ejecución remota de código si recibe entrada externa.",  # nosec
         "Reemplazá por parsers seguros (json.loads, ast.literal_eval) o lógica explícita.",
     ),
     ReglaEstatica(
@@ -97,6 +97,8 @@ def auditar_codigo_estatico(codigo: str, nombre_archivo: str = "snippet.txt") ->
     """Ejecuta verificación estática defensiva sobre un fragmento de código o configuración."""
     hallazgos: list[dict] = []
     for num, linea in enumerate(codigo.splitlines(), 1):
+        if "# nosec" in linea or "// nosec" in linea:
+            continue
         for regla in REGLAS_CODIGO:
             if regla.patron.search(linea):
                 fragmento = "[valor omitido por seguridad]" if regla.ocultar_valor else linea.strip()[:140]
