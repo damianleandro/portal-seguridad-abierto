@@ -12,9 +12,9 @@
 </div>
 
 <div class="tabs no-imprimir" role="tablist" aria-label="Bloques de autoauditoría">
-  <button type="button" class="tab tab--activa" role="tab" aria-selected="true" data-tab-grupo="audit" data-tab-destino="sec-todas">Todas (7)</button>
+  <button type="button" class="tab tab--activa" role="tab" aria-selected="true" data-tab-grupo="audit" data-tab-destino="sec-todas">Todas (8)</button>
   <button type="button" class="tab" role="tab" aria-selected="false" data-tab-grupo="audit" data-tab-destino="sec-personal">1. Seguridad Personal</button>
-  <button type="button" class="tab" role="tab" aria-selected="false" data-tab-grupo="audit" data-tab-destino="sec-web">2. Dominio y Correo</button>
+  <button type="button" class="tab" role="tab" aria-selected="false" data-tab-grupo="audit" data-tab-destino="sec-web">2. Correos y Dominio</button>
   <button type="button" class="tab" role="tab" aria-selected="false" data-tab-grupo="audit" data-tab-destino="sec-codigo">3. Código y PyME</button>
 </div>
 
@@ -94,6 +94,31 @@
       <p class="meta">Fuentes: RFC 7208 (SPF) · RFC 7489 (DMARC) · <a href="https://dns.google/" rel="noopener noreferrer">Google Public DNS (DoH)</a>.</p>
     </section>
   </div>
+
+  <section id="sec-correo-sospechoso" class="panel">
+    <h3>5. Analizador de correos electrónicos sospechosos (Phishing / .eml)</h3>
+    <p class="seccion__ayuda">Pegá el texto de un correo sospechoso o sus cabeceras completas (<em>«Mostrar original» / .eml</em>) para comprobar <strong>SPF, DKIM, DMARC, discrepancia From/Reply-To, enlaces peligrosos, señales de urgencia y adjuntos</strong>. Análisis 100 % en memoria: no guardamos nada.</p>
+    <form id="form-correo-sospechoso" class="formulario">
+      <label>Remitente (opcional si pegás cabeceras .eml)
+        <input id="eml-from" type="text" maxlength="250" placeholder="Ej. soporte@banco-alerta.xyz">
+      </label>
+      <label>Asunto (opcional si pegás cabeceras .eml)
+        <input id="eml-subject" type="text" maxlength="300" placeholder="Ej. Urgente: tu cuenta será bloqueada en 24h">
+      </label>
+      <label class="ancho">Cuerpo del correo (o dejalo vacío si pegás el mensaje completo abajo)
+        <textarea id="eml-body" rows="4" placeholder="Pegá aquí el texto o enlaces del correo sospechoso…"></textarea>
+      </label>
+      <label class="ancho">Cabeceras completas / formato .eml (opcional, permite auditar SPF, DKIM y DMARC)
+        <textarea id="eml-raw" rows="4" placeholder="From: ...&#10;Reply-To: ...&#10;Authentication-Results: spf=fail dkim=fail dmarc=fail"></textarea>
+      </label>
+      <div class="acciones-fila ancho">
+        <button class="boton" type="submit">Analizar correo</button>
+        <button id="btn-ejemplo-correo" class="boton boton--secundario" type="button">Cargar correo phishing de ejemplo</button>
+      </div>
+    </form>
+    <div id="eml-result" role="status" aria-live="polite"></div>
+    <p class="meta">Criterios: RFC 7208/7489 (SPF/DKIM/DMARC), <a href="https://www.incibe.es/ciudadania" rel="noopener noreferrer">INCIBE</a> y <a href="https://owasp.org/" rel="noopener noreferrer">OWASP</a>.</p>
+  </section>
 </div>
 
 <div id="sec-codigo" class="bloque-audit" data-audit-grupo="sec-codigo">

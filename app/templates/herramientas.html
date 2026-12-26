@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block titulo %}Herramientas · ARTEX y Suite Open Source · Seguridad Abierta{% endblock %}
+{% block contenido %}
+<div class="encabezado-flex">
+  <div>
+    <span class="kicker">LABORATORIO DE HERRAMIENTAS · TOP 10 OPEN SOURCE</span>
+    <h1>ARTEX y Herramientas del Repositorio</h1>
+    <p class="seccion__ayuda">Espacio dedicado para configurar, probar en sandbox controlado y conectar las herramientas open source del ecosistema.
+      <strong>Uso responsable:</strong> las herramientas activas se ejecutan únicamente en laboratorio local o infraestructura propia autorizada.</p>
+  </div>
+  <div class="acciones-fila">
+    <a class="boton boton--secundario" href="/ecosistema">Tabla Top 10</a>
+    <a class="boton boton--secundario" href="/analisis">Tablero /analisis</a>
+  </div>
+</div>
+
+<div class="tabs" role="tablist" aria-label="Secciones de herramientas">
+  <button type="button" class="tab tab--activa" role="tab" aria-selected="true" data-tab-grupo="tools" data-tab-destino="tool-artex">ARTEX (Sandbox)</button>
+  <button type="button" class="tab" role="tab" aria-selected="false" data-tab-grupo="tools" data-tab-destino="tool-ia">Auditoría IA y Staging</button>
+  <button type="button" class="tab" role="tab" aria-selected="false" data-tab-grupo="tools" data-tab-destino="tool-sca">SCA, Secretos y DefectDojo</button>
+  <button type="button" class="tab" role="tab" aria-selected="false" data-tab-grupo="tools" data-tab-destino="tool-cti">CTI, Deep Web y Blue Team</button>
+</div>
+
+<!-- TAB 1: ARTEX -->
+<section id="tool-artex" class="tab-panel" data-tab-panel="tools">
+  <div class="bloque-seccion bloque-seccion--violeta">
+    <div class="bloque-seccion__cabecera">
+      <div>
+        <span class="kicker">HERRAMIENTA #9 · BAARAI/ARTEX (52.7K ★ · AGPL-3.0)</span>
+        <h2>ARTEX — Pruebas ofensivas autoalojadas con evidencia y frenos</h2>
+        <p class="seccion__ayuda">Plataforma multi-agente con grafo de activos, proxy MITM grabador y aprobaciones humanas (<em>Human-in-the-Loop</em>).
+          Generá tu laboratorio local aislado (<em>OWASP Juice Shop</em> en <code>127.0.0.1</code>) y validá reportes JSON de ARTEX con redacción automática de tokens.</p>
+      </div>
+      <a class="boton boton--secundario" href="https://github.com/BaaRai/ARTEX" rel="noopener noreferrer">GitHub BaaRai/ARTEX →</a>
+    </div>
+
+    <div class="dos-columnas">
+      <section class="panel">
+        <h3>1. Preparar laboratorio Sandbox ARTEX</h3>
+        <form id="form-artex-lab" class="formulario">
+          <label>Entorno de prueba
+            <select id="artex-entorno">
+              <option value="juice_shop">Laboratorio local (OWASP Juice Shop en 127.0.0.1:3000)</option>
+              <option value="staging">Entorno de staging propio autorizado</option>
+            </select>
+          </label>
+          <label>URL de staging (solo si elegís staging propio)
+            <input id="artex-staging" type="text" placeholder="https://staging.mi-empresa.local">
+          </label>
+          <label class="check ancho">
+            <input id="artex-hitl" type="checkbox" checked>
+            Activar freno de aprobación humana obligatoria (Human-in-the-Loop)
+          </label>
+          <label class="check ancho">
+            <input id="artex-auth" type="checkbox" required>
+            Confirmo que probaré ARTEX únicamente en mi laboratorio local o en infraestructura propia con autorización escrita.
+          </label>
+          <button class="boton" type="submit">Generar laboratorio y scope seguro</button>
+        </form>
+        <div id="artex-lab-result" role="status" aria-live="polite"></div>
+      </section>
+
+      <section class="panel">
+        <h3>2. Validar y normalizar reporte JSON de ARTEX</h3>
+        <p class="seccion__ayuda">Comprobá cómo el portal ingesta hallazgos de ARTEX, <strong>redacta automáticamente</strong> <code>Authorization</code> y <code>Cookie</code>, y genera salida lista para <strong>DefectDojo</strong>.</p>
+        <form id="form-artex-reporte" class="formulario">
+          <label class="ancho">Reporte JSON de ARTEX
+            <textarea id="artex-json" rows="6" required placeholder='{"findings":[{"id":"ARTEX-001","title":"...","severity":"high",...}]}'></textarea>
+          </label>
+          <div class="acciones-fila ancho">
+            <button class="boton" type="submit">Validar y normalizar</button>
+            <button class="boton boton--secundario" type="button" data-ejemplo-input="artex-json" data-ejemplo-valor='{"findings":[{"id":"ARTEX-001","title":"IDOR en endpoint de pedidos","severity":"high","cwe":"CWE-639","asset":"http://127.0.0.1:3000/api/orders/42","summary":"Respuesta expuesta con Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.ejemplo y Cookie: sid=secreto","remediation":"Validar que el pedido pertenezca al usuario autenticado antes de responder."}]}'>Cargar reporte de ejemplo</button>
+          </div>
+        </form>
+        <div id="artex-rep-result" role="status" aria-live="polite"></div>
+        <p class="meta">Para persistir hallazgos, importá el JSON en <a href="/analisis">/analisis</a> seleccionando herramienta <code>artex</code>.</p>
+      </section>
+    </div>
+  </div>
+</section>
+
+<!-- TAB 2: AUDITORÍA IA Y STAGING -->
+<section id="tool-ia" class="tab-panel oculto" data-tab-panel="tools">
+  <div class="bloque-seccion bloque-seccion--azul">
+    <span class="kicker">HERRAMIENTAS #5, #6, #7 y #8</span>
+    <h2>Auditoría de código con IA y validación en Staging</h2>
+    <div class="grilla grilla--dos">
+      <article class="tarjeta tarjeta--informativo">
+        <p class="tarjeta__meta"><span class="chip chip--ok">90.2k ★ · MIT</span></p>
+        <h3 class="tarjeta__titulo"><a href="https://github.com/cloudflare/security-audit-skill" rel="noopener noreferrer">cloudflare/security-audit-skill</a></h3>
+        <p class="tarjeta__resumen">Auditoría de código en 6 fases con segundo agente adversario que descarta falsos positivos y emite hallazgos estructurados.</p>
+        <p class="tarjeta__datos"><a href="/verificacion">Probar auditor estático →</a> · Importar vía <code>sarif</code> en <code>/analisis</code></p>
+      </article>
+      <article class="tarjeta tarjeta--actualizar_pronto">
+        <p class="tarjeta__meta"><span class="chip chip--alerta">82.2k ★ · Solo staging</span></p>
+        <h3 class="tarjeta__titulo"><a href="https://github.com/usestrix/strix" rel="noopener noreferrer">usestrix/strix</a></h3>
+        <p class="tarjeta__resumen">Validación autónoma en CI/CD con pruebas de concepto reproducibles y propuesta de parches antes de publicar a producción.</p>
+        <p class="tarjeta__datos"><a href="/verificacion">Generar pipeline CI/CD →</a></p>
+      </article>
+      <article class="tarjeta tarjeta--actualizar_pronto">
+        <p class="tarjeta__meta"><span class="chip chip--alerta">55.2k ★ · Solo staging</span></p>
+        <h3 class="tarjeta__titulo"><a href="https://github.com/KeygraphHQ/shannon" rel="noopener noreferrer">KeygraphHQ/shannon</a></h3>
+        <p class="tarjeta__resumen">Verificación white-box de aplicaciones web y APIs en entornos de prueba bajo el principio «no exploit, no report».</p>
+        <p class="tarjeta__datos"><span class="chip">Compatible vía SARIF 2.1.0</span></p>
+      </article>
+      <article class="tarjeta tarjeta--actualizar_pronto">
+        <p class="tarjeta__meta"><span class="chip chip--alerta">13.6k ★ · Solo autorizado</span></p>
+        <h3 class="tarjeta__titulo"><a href="https://github.com/projectdiscovery/nuclei-templates" rel="noopener noreferrer">projectdiscovery/nuclei-templates</a></h3>
+        <p class="tarjeta__resumen">Plantillas YAML declarativas actualizadas diariamente para detectar CVEs recientes y malas configuraciones en activos propios.</p>
+        <p class="tarjeta__datos"><a href="/analisis">Importador JSONL nativo en /analisis →</a></p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- TAB 3: SCA, SECRETOS Y DEFECTDOJO -->
+<section id="tool-sca" class="tab-panel oculto" data-tab-panel="tools">
+  <div class="bloque-seccion bloque-seccion--verde">
+    <span class="kicker">HERRAMIENTAS #3, #4 + ESCÁNERES INTEGRADOS</span>
+    <h2>Dependencias (SCA), secretos y consola DefectDojo</h2>
+    <div class="grilla grilla--dos">
+      <article class="tarjeta tarjeta--informativo">
+        <h3 class="tarjeta__titulo"><a href="https://github.com/google/osv-scanner" rel="noopener noreferrer">google/osv-scanner</a> (11.9k ★)</h3>
+        <p class="tarjeta__resumen">Audita lockfiles de 11+ lenguajes y contenedores contra OSV.dev (soporta modo offline). Integrado en vivo en el portal.</p>
+        <p class="tarjeta__datos"><a href="/autoauditoria#sec-codigo">Auditar dependencias en vivo →</a></p>
+      </article>
+      <article class="tarjeta tarjeta--informativo">
+        <h3 class="tarjeta__titulo"><a href="https://github.com/DefectDojo/django-DefectDojo" rel="noopener noreferrer">DefectDojo/django-DefectDojo</a> (5.4k ★)</h3>
+        <p class="tarjeta__resumen">Consola central de deduplicación y métricas. Nuestro portal exporta hallazgos directamente en formato <em>Generic Findings Import</em>.</p>
+        <p class="tarjeta__datos"><a href="/analisis">Abrir /analisis y exportar →</a></p>
+      </article>
+    </div>
+    <section class="panel">
+      <h3>Orquestador CLI incluido en este repositorio</h3>
+      <p class="seccion__ayuda">Ejecutá en tu propio repositorio para combinar el verificador integrado + <code>osv-scanner</code>, <code>Gitleaks</code>, <code>Trivy</code> y <code>Semgrep</code> en un solo comando:</p>
+      <pre><code>python -m scripts.orquestar_verificacion --objetivo . --salida ./reportes_verificacion --fail-on CRÍTICA</code></pre>
+      <p class="meta">Genera <code>informe_verificacion.md</code>, <code>resultados.sarif.json</code> y <code>defectdojo_findings.json</code>.</p>
+    </section>
+  </div>
+</section>
+
+<!-- TAB 4: CTI, DEEP WEB Y BLUE TEAM -->
+<section id="tool-cti" class="tab-panel oculto" data-tab-panel="tools">
+  <div class="bloque-seccion bloque-seccion--rojo">
+    <span class="kicker">HERRAMIENTAS #1, #2 y #10</span>
+    <h2>Inteligencia CTI (STIX 2.1) y defensa Blue Team</h2>
+    <div class="grilla grilla--dos">
+      <article class="tarjeta tarjeta--informativo">
+        <h3 class="tarjeta__titulo"><a href="https://github.com/vulnerability-lookup/vulnerability-lookup" rel="noopener noreferrer">vulnerability-lookup</a> (CIRCL)</h3>
+        <p class="tarjeta__resumen">Correlación en vivo de CVEs, KEV, EPSS y VEX conectada a nuestro verificador.</p>
+        <p class="tarjeta__datos"><a href="/verificacion">Consultar CVE en vivo →</a> · <a href="/api/v1/cve/CVE-2021-44228">API JSON</a></p>
+      </article>
+      <article class="tarjeta tarjeta--informativo">
+        <h3 class="tarjeta__titulo"><a href="https://github.com/OpenCTI-Platform/opencti" rel="noopener noreferrer">OpenCTI-Platform/opencti</a> (10.7k ★)</h3>
+        <p class="tarjeta__resumen">Grafo STIX 2.1 de amenazas. Exportá nuestras alertas críticas y grupos ransomware en un clic.</p>
+        <p class="tarjeta__datos"><a href="/api/v1/stix">Descargar Bundle STIX 2.1 →</a></p>
+      </article>
+      <article class="tarjeta tarjeta--actuar_hoy">
+        <h3 class="tarjeta__titulo"><a href="https://github.com/qybaihe/bla" rel="noopener noreferrer">qybaihe/bla</a> (9.3k ★ · MIT)</h3>
+        <p class="tarjeta__resumen">Defensa Blue Team contra ingeniería inversa por agentes IA (JS/TS, Electron, WASM, Python, SQLite, Android DEX y modelos locales).</p>
+        <p class="tarjeta__datos"><a href="/verificacion">Evaluar endurecimiento Blue Team →</a></p>
+      </article>
+    </div>
+  </div>
+</section>
+{% endblock %}

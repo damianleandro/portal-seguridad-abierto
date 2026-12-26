@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
-from . import analisis, autoauditoria, config, db, graficos, stix, verificadores
+from . import analisis, autoauditoria, config, correo, db, graficos, stix, verificadores
 from .clasificacion import CATEGORIAS, CATEGORIAS_POR_CLAVE, ETIQUETAS_NIVEL, NIVELES, calcular_nivel
 from .ecosistema import ECOSISTEMA, TOP_10_REPOS
 from .fichas import url_segura
@@ -345,6 +345,11 @@ def pagina_verificacion(request: Request):
     return templates.TemplateResponse(request, "verificacion.html", {"top10": TOP_10_REPOS})
 
 
+@app.get("/herramientas", response_class=HTMLResponse)
+def pagina_herramientas(request: Request):
+    return templates.TemplateResponse(request, "herramientas.html", {"top10": TOP_10_REPOS, "ecosistema": ECOSISTEMA})
+
+
 @app.get("/ecosistema", response_class=HTMLResponse)
 def pagina_ecosistema(request: Request):
     return templates.TemplateResponse(request, "ecosistema.html", {"top10": TOP_10_REPOS, "ecosistema": ECOSISTEMA})
@@ -523,6 +528,26 @@ def api_artex_reporte(body: SolicitudArtexReporte):
         "hallazgos": [h.__dict__ for h in hallazgos],
         "defectdojo": analisis.exportar_defectdojo(filas_dd),
     }
+
+
+class SolicitudCorreoSospechoso(BaseModel):
+    remitente: str = Field("", max_length=250)
+    asunto: str = Field("", max_length=300)
+    cuerpo: str = Field("", max_length=50_000)
+    cabeceras_raw: str = Field("", max_length=100_000)
+
+
+@app.post("/api/v1/verificar/correo-sospechoso", tags=["Autoauditoría"])
+def api_analizar_correo_sospechoso(body: SolicitudCorreoSospechoso):
+    """Analiza en memoria un correo sospechoso (cabeceras .eml SPF/DKIM/DMARC, URLs, urgencia y adjuntos)."""
+    if not any(s.strip() for s in (body.remitente, body.asunto, body.cuerpo, body.cabeceras_raw)):
+        raise HTTPException(422, "Pegá las cabeceras completas (.eml) o al menos el asunto/cuerpo del correo.")
+    return correo.analizar_correo(
+        remitente=body.remitente,
+        asunto=body.asunto,
+        cuerpo=body.cuerpo,
+        cabeceras_raw=body.cabeceras_raw,
+    )
 
 
 @app.get("/api/alertas", tags=["Alertas"])

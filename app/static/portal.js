@@ -585,4 +585,61 @@
       }
     });
   }
+
+  // 15. Analizador de correos electrónicos sospechosos
+  const btnEjCorreo = document.getElementById("btn-ejemplo-correo");
+  if (btnEjCorreo) {
+    btnEjCorreo.addEventListener("click", () => {
+      document.getElementById("eml-from").value = "soporte@banco-seguro-alerta.xyz";
+      document.getElementById("eml-subject").value = "Urgente: tu cuenta será bloqueada en 24h";
+      document.getElementById("eml-body").value =
+        "Estimado cliente, verifique su identidad hoy mismo en http://bit.ly/verificar-cuenta o abra factura_urgente.html.";
+      document.getElementById("eml-raw").value =
+        "From: Soporte Banco <soporte@banco-seguro-alerta.xyz>\n" +
+        "Reply-To: cobros@otro-dominio.top\n" +
+        "Authentication-Results: mx.ejemplo.es; spf=fail; dkim=fail; dmarc=fail";
+    });
+  }
+
+  const formCorreoSosp = document.getElementById("form-correo-sospechoso");
+  if (formCorreoSosp) {
+    formCorreoSosp.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const out = document.getElementById("eml-result");
+      out.className = "aviso";
+      out.textContent = "Analizando cabeceras, enlaces y señales de phishing en memoria…";
+      try {
+        const r = await fetch("/api/v1/verificar/correo-sospechoso", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            remitente: document.getElementById("eml-from").value.trim(),
+            asunto: document.getElementById("eml-subject").value.trim(),
+            cuerpo: document.getElementById("eml-body").value,
+            cabeceras_raw: document.getElementById("eml-raw").value,
+          }),
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || "No se pudo analizar el correo.");
+        const cls = data.veredicto === "ALTO_RIESGO" ? "aviso aviso--peligro"
+          : data.veredicto === "SOSPECHOSO" ? "aviso aviso--importante" : "aviso aviso--ok";
+        out.className = cls;
+        let html = `<strong>Veredicto: ${esc(data.veredicto.replace("_", " "))} (Riesgo ${data.puntaje_riesgo}/100)</strong>`;
+        html += `<p>${esc(data.resumen)}</p>`;
+        html += `<p class="meta">Autenticación: SPF <code>${esc(data.autenticacion.spf)}</code> · DKIM <code>${esc(data.autenticacion.dkim)}</code> · DMARC <code>${esc(data.autenticacion.dmarc)}</code></p>`;
+        if (data.senales.length) {
+          html += "<strong>Señales detectadas:</strong><ul>" +
+            data.senales.map((s) => `<li><strong>[${esc(s.nivel)} · ${esc(s.categoria)}]</strong> ${esc(s.detalle)}</li>`).join("") +
+            "</ul>";
+        }
+        html += "<strong>¿Qué hacer ahora?</strong><ol>" +
+          data.que_hacer.map((p) => `<li>${esc(p)}</li>`).join("") + "</ol>";
+        html += `<p class="meta">${esc(data.fuente)}</p>`;
+        out.innerHTML = html;
+      } catch (err) {
+        out.className = "aviso aviso--importante";
+        out.textContent = err.message;
+      }
+    });
+  }
 })();
