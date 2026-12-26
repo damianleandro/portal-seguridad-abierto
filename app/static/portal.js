@@ -642,4 +642,46 @@
       }
     });
   }
+
+  // 16. Pausa ciber (rotación de chistes en portada y /chistes)
+  const btnOtroChiste = document.getElementById("btn-otro-chiste");
+  if (btnOtroChiste) {
+    btnOtroChiste.addEventListener("click", async () => {
+      const actual = btnOtroChiste.dataset.chisteId || "0";
+      btnOtroChiste.disabled = true;
+      try {
+        const r = await fetch(`/api/v1/chiste?excluir=${encodeURIComponent(actual)}`);
+        if (!r.ok) return;
+        const data = await r.json();
+        const txt = document.getElementById("chiste-home-texto");
+        const tema = document.getElementById("chiste-tema");
+        if (txt && data.texto) txt.textContent = data.texto;
+        if (tema && data.tema) tema.textContent = `#${data.tema}`;
+        if (data.id) btnOtroChiste.dataset.chisteId = String(data.id);
+      } finally {
+        btnOtroChiste.disabled = false;
+      }
+    });
+  }
+
+  const btnChisteAzar = document.getElementById("btn-chiste-azar");
+  if (btnChisteAzar) {
+    btnChisteAzar.addEventListener("click", async () => {
+      const actual = btnChisteAzar.dataset.chisteId || "0";
+      btnChisteAzar.disabled = true;
+      try {
+        const r = await fetch(`/api/v1/chiste?excluir=${encodeURIComponent(actual)}`);
+        if (!r.ok) return;
+        const data = await r.json();
+        const box = document.getElementById("chiste-destacado");
+        if (box && data.texto) {
+          box.classList.remove("oculto");
+          box.innerHTML = `<strong>#${esc(data.tema || "ciber")}:</strong> ${esc(data.texto)}`;
+        }
+        if (data.id) btnChisteAzar.dataset.chisteId = String(data.id);
+      } finally {
+        btnChisteAzar.disabled = false;
+      }
+    });
+  }
 })();

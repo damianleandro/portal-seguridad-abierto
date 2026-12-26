@@ -70,6 +70,47 @@
   </div>
 </section>
 
+<section class="mega-banda" aria-label="Totales acumulados de brechas">
+  <div class="mega-metricas">
+    <div class="mega-item">
+      <strong>{{ total_hibp|miles }}</strong>
+      <span>brechas confirmadas (HIBP)</span>
+    </div>
+    <div class="mega-item">
+      <strong>{{ total_cuentas_hibp|miles }}</strong>
+      <span>cuentas expuestas registradas</span>
+    </div>
+  </div>
+</section>
+
+{% if timeline_brechas %}
+<section class="panel" aria-labelledby="t-cronologia">
+  <span class="kicker">CRONOLOGÍA DE GRANDES FILTRACIONES · FUENTE HIBP (CC BY 4.0)</span>
+  <h2 id="t-cronologia">Línea de tiempo de brechas históricas de alto impacto</h2>
+  <div class="timeline">
+    {% for e in timeline_brechas %}
+    <article class="timeline__item">
+      <div class="timeline__nodo" aria-hidden="true">{{ e.fecha_deteccion|mes_anio }}</div>
+      <div class="timeline__card">
+        <div class="timeline__head">
+          <h3><a href="/alertas/{{ e.id_evento|urlencode }}">{{ e.proveedor or e.titulo }}</a></h3>
+          <span class="chip">{{ e.cuentas_expuestas|miles }} cuentas</span>
+        </div>
+        <p class="tarjeta__resumen">{{ e.que_paso }}</p>
+        {% if e.datos_comprometidos %}
+        <p class="meta"><strong>Datos comprometidos:</strong></p>
+        <ul class="datos-lista">
+          {% for d in e.datos_comprometidos[:5] %}<li>• {{ d }}</li>{% endfor %}
+        </ul>
+        {% endif %}
+        <a class="boton boton--secundario boton--mini" href="/alertas/{{ e.id_evento|urlencode }}">Ver detalles →</a>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
 <section class="panel">
   <h2>Últimas brechas de datos confirmadas (Have I Been Pwned)</h2>
   <p class="seccion__ayuda">Mostrando las 12 más recientes de {{ total_hibp }} brechas verificadas indexadas. <a href="/autoauditoria#sec-personal">Buscar cualquier servicio o dominio →</a></p>

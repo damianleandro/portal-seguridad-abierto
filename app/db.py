@@ -33,6 +33,8 @@ CREATE TABLE IF NOT EXISTS eventos (
     epss_fecha            TEXT,
     nivel                 TEXT NOT NULL CHECK (nivel IN ('ACTUAR_HOY', 'ACTUALIZAR_PRONTO', 'INFORMATIVO')),
     pais                  TEXT NOT NULL DEFAULT 'GLOBAL',
+    cuentas_expuestas     INTEGER NOT NULL DEFAULT 0,
+    datos_comprometidos   TEXT NOT NULL DEFAULT '[]',
     fuente_oficial_url    TEXT NOT NULL,
     referencias           TEXT NOT NULL DEFAULT '[]',
     que_paso              TEXT NOT NULL,
@@ -110,6 +112,14 @@ CREATE TABLE IF NOT EXISTS repos_github (
     descripcion     TEXT,
     sincronizado_en TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS chistes (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    texto       TEXT NOT NULL UNIQUE,
+    tema        TEXT NOT NULL DEFAULT 'general',
+    activo      INTEGER NOT NULL DEFAULT 1,
+    creado_en   TEXT NOT NULL
+);
 """
 
 
@@ -124,7 +134,7 @@ def conectar(db_path: Path | None = None) -> sqlite3.Connection:
 
 
 def _migrar_eventos_si_necesario(conn: sqlite3.Connection) -> None:
-    """Actualiza tablas antiguas conservando datos (CHECK de origen y columna pais)."""
+    """Actualiza tablas antiguas conservando datos."""
     row = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='eventos'").fetchone()
     if not row:
         return
@@ -138,6 +148,10 @@ def _migrar_eventos_si_necesario(conn: sqlite3.Connection) -> None:
     cols_actuales = {r["name"] for r in conn.execute("PRAGMA table_info(eventos)").fetchall()}
     if "pais" not in cols_actuales:
         conn.execute("ALTER TABLE eventos ADD COLUMN pais TEXT NOT NULL DEFAULT 'GLOBAL'")
+    if "cuentas_expuestas" not in cols_actuales:
+        conn.execute("ALTER TABLE eventos ADD COLUMN cuentas_expuestas INTEGER NOT NULL DEFAULT 0")
+    if "datos_comprometidos" not in cols_actuales:
+        conn.execute("ALTER TABLE eventos ADD COLUMN datos_comprometidos TEXT NOT NULL DEFAULT '[]'")
 
 
 def inicializar(db_path: Path | None = None) -> None:

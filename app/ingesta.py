@@ -242,22 +242,29 @@ def guardar_hibp(conn: sqlite3.Connection, breaches: list[dict], limite: int | N
             nivel = "ACTUALIZAR_PRONTO"
         else:
             nivel = "INFORMATIVO"
+        from .fichas import DATOS_HIBP_ES
+        cuentas = int(b.get("PwnCount") or 0)
+        clases_es = [DATOS_HIBP_ES.get(c, c) for c in (b.get("DataClasses") or [])[:8]]
         fecha = (b.get("BreachDate") or ts[:10])[:10]
         conn.execute(
             """
             INSERT INTO eventos (
                 id_evento, origen, cve, titulo, proveedor, producto, categoria, tecnologias_afectadas,
                 fecha_deteccion, ransomware, explotacion_activa, estado_verificacion, nivel, pais,
+                cuentas_expuestas, datos_comprometidos,
                 fuente_oficial_url, referencias, que_paso, te_afecta, que_hacer, publicado,
                 creado_en, actualizado_en
-            ) VALUES (?, 'hibp', NULL, ?, ?, ?, ?, ?, ?, 0, 'no', 'brecha_confirmada', ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+            ) VALUES (?, 'hibp', NULL, ?, ?, ?, ?, ?, ?, 0, 'no', 'brecha_confirmada', ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
             ON CONFLICT(id_evento) DO UPDATE SET
-                titulo=excluded.titulo, nivel=excluded.nivel, pais=excluded.pais, que_paso=excluded.que_paso,
-                te_afecta=excluded.te_afecta, que_hacer=excluded.que_hacer, actualizado_en=excluded.actualizado_en
+                titulo=excluded.titulo, nivel=excluded.nivel, pais=excluded.pais,
+                cuentas_expuestas=excluded.cuentas_expuestas, datos_comprometidos=excluded.datos_comprometidos,
+                que_paso=excluded.que_paso, te_afecta=excluded.te_afecta, que_hacer=excluded.que_hacer,
+                actualizado_en=excluded.actualizado_en
             """,
             (
                 f"hibp-{slug}", f["titulo"], b.get("Title") or slug, b.get("Domain") or "",
                 cat.clave, b.get("Domain") or b.get("Title") or slug, fecha, nivel, pais,
+                cuentas, json.dumps(clases_es, ensure_ascii=False),
                 f["fuente_oficial_url"], json.dumps(f["referencias"]), f["que_paso"],
                 json.dumps(f["te_afecta"], ensure_ascii=False), json.dumps(f["que_hacer"], ensure_ascii=False),
                 ts, ts,

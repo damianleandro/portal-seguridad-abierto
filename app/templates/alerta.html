@@ -50,6 +50,18 @@
     <ul class="refs">{% for r in e.referencias %}<li><a href="{{ r }}" rel="noopener noreferrer">{{ r }}</a></li>{% endfor %}</ul>
     {% endif %}
   </section>
+
+  <section class="ia-barra ia-barra--ficha" aria-label="Consultar esta alerta con tu IA">
+    <p class="ia-barra__titulo">¿Querés profundizar sobre esta alerta? Preguntale a tu IA:</p>
+    {% set prompt_ficha = "Analizá esta alerta de ciberseguridad publicada en Seguridad Abierta: " ~ e.titulo ~ (" (" ~ e.cve ~ ")" if e.cve else "") ~ ". Explicame en español sencillo si me afecta y los pasos concretos para protegerme." %}
+    <div class="ia-botones">
+      <a class="ia-btn" href="https://gemini.google.com/app?q={{ prompt_ficha|urlencode }}" target="_blank" rel="noopener noreferrer">✦ Gemini</a>
+      <a class="ia-btn" href="https://chatgpt.com/?q={{ prompt_ficha|urlencode }}" target="_blank" rel="noopener noreferrer">◎ ChatGPT</a>
+      <a class="ia-btn" href="https://www.perplexity.ai/search?q={{ prompt_ficha|urlencode }}" target="_blank" rel="noopener noreferrer">✳ Perplexity</a>
+      <a class="ia-btn" href="https://claude.ai/new?q={{ prompt_ficha|urlencode }}" target="_blank" rel="noopener noreferrer">✺ Claude</a>
+      <a class="ia-btn" href="https://copilot.microsoft.com/?q={{ prompt_ficha|urlencode }}" target="_blank" rel="noopener noreferrer">❖ Copilot</a>
+    </div>
+  </section>
   <p class="meta">Detectada: {{ e.fecha_deteccion|fecha }} · Última actualización de la ficha: {{ e.actualizado_en|fecha }} · ID {{ e.id_evento }}</p>
 </article>
 {% endblock %}

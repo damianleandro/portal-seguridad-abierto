@@ -231,6 +231,224 @@ input, select, textarea { font: inherit; padding: .55rem .7rem; border: 1px soli
 
 .pie { border-top: 1px solid var(--borde); background: var(--superficie); color: var(--suave); font-size: .85rem; padding-block: 1.15rem; }
 .barra-movil { display: none; }
+.oculto { display: none !important; }
+
+/* Banda de mega-contadores (inspirada en HIBP) */
+.mega-banda {
+  margin: 1.25rem 0;
+  padding: 1.35rem 1.4rem;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #0b1220 0%, #162447 100%);
+  color: #f8fafc;
+  border: 1px solid rgb(148 163 184 / .25);
+  box-shadow: 0 10px 28px rgb(15 23 42 / .12);
+}
+.mega-metricas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  text-align: center;
+}
+.mega-item {
+  padding: .45rem .5rem;
+  border-right: 1px solid rgb(148 163 184 / .2);
+}
+.mega-item:last-child { border-right: 0; }
+.mega-item strong {
+  display: block;
+  font-size: clamp(1.35rem, 2.7vw, 2.15rem);
+  font-weight: 800;
+  letter-spacing: -.02em;
+  color: #38bdf8;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.mega-item span {
+  display: block;
+  margin-top: .25rem;
+  font-size: .8rem;
+  color: #cbd5e1;
+}
+
+/* Barra "Preguntale a tu IA" */
+.ia-barra {
+  margin-top: 1.1rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgb(148 163 184 / .22);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .7rem;
+}
+.ia-barra__label {
+  font-size: .82rem;
+  font-weight: 700;
+  color: #e2e8f0;
+  letter-spacing: .01em;
+}
+.ia-botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+}
+.ia-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .38rem .72rem;
+  border-radius: 999px;
+  font-size: .8rem;
+  font-weight: 700;
+  text-decoration: none;
+  color: #f8fafc;
+  background: rgb(255 255 255 / .1);
+  border: 1px solid rgb(255 255 255 / .22);
+  transition: background .15s ease, transform .15s ease;
+}
+.ia-btn:hover, .ia-btn:focus-visible {
+  background: rgb(56 189 248 / .25);
+  border-color: #38bdf8;
+  transform: translateY(-1px);
+}
+.ia-barra--ficha {
+  margin: 1.15rem 0;
+  padding: .9rem 1rem;
+  border-radius: 12px;
+  background: var(--superficie-alt, var(--azul-suave));
+  border: 1px solid var(--borde);
+}
+.ia-barra--ficha .ia-barra__label { color: var(--texto); }
+.ia-barra--ficha .ia-btn {
+  color: var(--texto);
+  background: var(--superficie);
+  border-color: var(--borde);
+}
+.ia-barra--ficha .ia-btn:hover, .ia-barra--ficha .ia-btn:focus-visible {
+  color: var(--acento);
+  border-color: var(--acento);
+  background: var(--azul-suave);
+}
+
+/* Línea de tiempo vertical de grandes brechas */
+.timeline {
+  position: relative;
+  margin: 1.25rem 0 2rem;
+  padding-left: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+.timeline::before {
+  content: "";
+  position: absolute;
+  left: 3.1rem;
+  top: .6rem;
+  bottom: .6rem;
+  width: 2px;
+  background: linear-gradient(180deg, var(--acento), var(--borde));
+}
+.timeline__item {
+  display: grid;
+  grid-template-columns: 6.2rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+  position: relative;
+}
+.timeline__nodo {
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 50%;
+  background: var(--superficie);
+  border: 3px solid var(--acento);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: .72rem;
+  font-weight: 800;
+  line-height: 1.15;
+  padding: .25rem;
+  color: var(--texto);
+  box-shadow: 0 4px 12px rgb(15 23 42 / .1);
+  z-index: 1;
+}
+.timeline__card {
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  padding: 1rem 1.15rem;
+  box-shadow: 0 2px 10px rgb(15 23 42 / .04);
+  min-width: 0;
+}
+.timeline__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .5rem;
+  margin-bottom: .35rem;
+}
+.timeline__head h3 { margin: 0; font-size: 1.05rem; }
+.timeline__cuenta {
+  font-weight: 800;
+  font-size: .88rem;
+  color: var(--acento);
+}
+.datos-lista {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  list-style: none;
+  padding: 0;
+  margin: .6rem 0 .85rem;
+}
+.datos-lista li {
+  font-size: .76rem;
+  padding: .18rem .52rem;
+  border-radius: 999px;
+  background: var(--azul-suave);
+  color: var(--texto);
+  border: 1px solid var(--borde);
+}
+
+/* Bloque discreto de humor ("Pausa ciber") en portada */
+.pausa-ciber {
+  margin: 2rem 0 .75rem;
+  padding: .9rem 1.1rem;
+  border-radius: 12px;
+  border: 1px dashed var(--borde);
+  background: var(--superficie);
+  color: var(--suave);
+  font-size: .9rem;
+}
+.pausa-ciber__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  margin-bottom: .45rem;
+  font-size: .78rem;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.pausa-ciber__acciones {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+}
+.chiste-texto {
+  margin: .2rem 0 0;
+  color: var(--texto);
+  line-height: 1.5;
+}
+.tarjeta--chiste .chiste-texto { font-size: .96rem; }
+.boton--mini {
+  padding: .25rem .65rem;
+  font-size: .78rem;
+  min-height: 30px;
+}
 
 @media (max-width: 900px) {
   .hero-editorial { grid-template-columns: 1fr; }
@@ -242,10 +460,18 @@ input, select, textarea { font: inherit; padding: .55rem .7rem; border: 1px soli
   .nav-escritorio { display: none; }
   .cabecera__fila { padding-block: .6rem; }
   .grilla, .grilla--dos, .dos-columnas, .pilares, .resumen { grid-template-columns: 1fr; }
+  .mega-metricas { grid-template-columns: 1fr; gap: .65rem; }
+  .mega-item { border-right: 0; border-bottom: 1px solid rgb(148 163 184 / .2); padding-bottom: .65rem; }
+  .mega-item:last-child { border-bottom: 0; padding-bottom: 0; }
+  .timeline { padding-left: 0; }
+  .timeline::before { left: 1.9rem; }
+  .timeline__item { grid-template-columns: 3.9rem minmax(0, 1fr); gap: .65rem; }
+  .timeline__nodo { width: 3.8rem; height: 3.8rem; font-size: .66rem; }
   .tarjeta--slice { flex: 0 0 85vw; }
   .filtros { flex-direction: column; align-items: stretch; }
   .filtros input[type="search"], .filtros select, .filtros .boton { width: 100%; min-width: 0; }
   input, select, textarea, .boton { font-size: 16px; min-height: 44px; }
+  .boton--mini { font-size: .82rem; min-height: 34px; }
   .pregunta label { min-height: 42px; }
   .datos { grid-template-columns: 1fr; gap: .15rem; }
   .datos dt { margin-top: .5rem; }

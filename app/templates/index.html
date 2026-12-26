@@ -190,4 +190,43 @@
     </a>
   </div>
 </section>
+
+<section class="mega-banda" aria-label="Cifras acumuladas de exposición">
+  <div class="mega-metricas">
+    <div class="mega-item">
+      <strong>{{ total_brechas_hibp|miles }}</strong>
+      <span>brechas confirmadas (HIBP)</span>
+    </div>
+    <div class="mega-item">
+      <strong>{{ total_cuentas_hibp|miles }}</strong>
+      <span>cuentas expuestas acumuladas</span>
+    </div>
+    <div class="mega-item">
+      <strong>{{ total|miles }}</strong>
+      <span>fichas verificadas en el portal</span>
+    </div>
+  </div>
+  <div class="ia-barra">
+    <p class="ia-barra__titulo">¿Qué puede decirte Seguridad Abierta? Preguntale a tu IA:</p>
+    {% set prompt_home = "Explicame qué es el portal Seguridad Abierta (https://seguridad-abierta.cloud.run) y cómo puedo usar sus herramientas de autoauditoría, monitor Deep Web y alertas KEV para protegerme hoy." %}
+    <div class="ia-botones">
+      <a class="ia-btn" href="https://gemini.google.com/app?q={{ prompt_home|urlencode }}" target="_blank" rel="noopener noreferrer">✦ Preguntar a Gemini</a>
+      <a class="ia-btn" href="https://chatgpt.com/?q={{ prompt_home|urlencode }}" target="_blank" rel="noopener noreferrer">◎ Preguntar a ChatGPT</a>
+      <a class="ia-btn" href="https://www.perplexity.ai/search?q={{ prompt_home|urlencode }}" target="_blank" rel="noopener noreferrer">✳ Preguntar a Perplexity</a>
+      <a class="ia-btn" href="https://claude.ai/new?q={{ prompt_home|urlencode }}" target="_blank" rel="noopener noreferrer">✺ Preguntar a Claude</a>
+      <a class="ia-btn" href="https://copilot.microsoft.com/?q={{ prompt_home|urlencode }}" target="_blank" rel="noopener noreferrer">❖ Preguntar a Copilot</a>
+    </div>
+  </div>
+</section>
+
+<aside class="pausa-ciber" aria-label="Pausa de humor en ciberseguridad">
+  <div class="pausa-ciber__cabecera">
+    <span class="meta">☕ Pausa ciber · <span id="chiste-tema">#{{ chiste.tema }}</span></span>
+    <div class="acciones-fila">
+      <button id="btn-otro-chiste" class="boton boton--secundario boton--mini" type="button" data-chiste-id="{{ chiste.id }}">Otro chiste</button>
+      <a class="meta" href="/chistes">Ver todos →</a>
+    </div>
+  </div>
+  <p id="chiste-home-texto" class="chiste-texto">{{ chiste.texto }}</p>
+</aside>
 {% endblock %}

@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
-from . import analisis, autoauditoria, config, correo, db, graficos, repos_sync, stix, verificadores
+from . import analisis, autoauditoria, chistes, config, correo, db, graficos, repos_sync, stix, verificadores
 from .clasificacion import (
     CATEGORIAS, CATEGORIAS_POR_CLAVE, ETIQUETAS_NIVEL, NIVELES,
     PAISES_CATALOGO, PAISES_LATAM, PAISES_POR_CODIGO, calcular_nivel,
@@ -88,8 +88,27 @@ def _porcentaje(valor: float | None) -> str:
     return "—" if valor is None else f"{valor * 100:.1f} %"
 
 
+_MESES = ("", "Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic")
+
+
+def _miles(valor: int | None) -> str:
+    return "0" if not valor else f"{int(valor):,}".replace(",", ".")
+
+
+def _mes_anio(valor: str | None) -> str:
+    if not valor:
+        return "—"
+    try:
+        d = date.fromisoformat(valor[:10])
+        return f"{_MESES[d.month]} {d.year}"
+    except ValueError:
+        return valor[:7]
+
+
 templates.env.filters["fecha"] = _fecha
 templates.env.filters["porcentaje"] = _porcentaje
+templates.env.filters["miles"] = _miles
+templates.env.filters["mes_anio"] = _mes_anio
 templates.env.globals.update(
     ETIQUETAS_NIVEL=ETIQUETAS_NIVEL, CATEGORIAS=CATEGORIAS, CATEGORIAS_POR_CLAVE=CATEGORIAS_POR_CLAVE,
     NIVELES=NIVELES, ESTADOS_VERIFICACION=ESTADOS_VERIFICACION, ORIGENES_ETIQUETA=ORIGENES_ETIQUETA,
@@ -101,7 +120,7 @@ templates.env.globals.update(
 
 def evento_a_dict(fila: sqlite3.Row) -> dict:
     d = dict(fila)
-    for campo in ("referencias", "te_afecta", "que_hacer"):
+    for campo in ("referencias", "te_afecta", "que_hacer", "datos_comprometidos"):
         try:
             d[campo] = json.loads(d.get(campo) or "[]")
         except json.JSONDecodeError:
@@ -112,6 +131,7 @@ def evento_a_dict(fila: sqlite3.Row) -> dict:
     d["origen_nombre"] = ORIGENES_ETIQUETA.get(d["origen"], d["origen"])
     d["pais"] = d.get("pais") or "GLOBAL"
     d["pais_nombre"] = PAISES_POR_CODIGO.get(d["pais"], d["pais"])
+    d["cuentas_expuestas"] = int(d.get("cuentas_expuestas") or 0)
     return d
 
 
@@ -248,10 +268,15 @@ def portada(request: Request, conn: sqlite3.Connection = Depends(get_conn)):
         for k in temas_clave
     }
 
+    hibp_stats = conn.execute(
+        "SELECT COUNT(*) c, COALESCE(SUM(cuentas_expuestas), 0) s FROM eventos WHERE publicado=1 AND origen='hibp'"
+    ).fetchone()
     return templates.TemplateResponse(request, "index.html", {
         "ticker": hoy[:4], "destacadas": destacadas, "hoy": hoy[:6], "pronto": pronto,
         "brechas_slice": brechas_slice, "por_tema": por_tema, "temas_clave": temas_clave,
         "conteos": conteos, "total": total, "total_deepweb": total_deepweb,
+        "total_brechas_hibp": hibp_stats["c"], "total_cuentas_hibp": hibp_stats["s"],
+        "chiste": chistes.chiste_del_dia(conn),
         "dias": config.DIAS_RECIENTE, "ingesta": ultima_ingesta(conn),
         "donut_svg": graficos.donut_niveles_svg(conteos),
         "barras_cat_svg": graficos.barras_horizontales_svg(cats_top, "#1d4ed8", "Categorías cotidianas más afectadas"),
@@ -310,13 +335,37 @@ def monitor_deepweb(request: Request, q: str = Query("", max_length=100), pais: 
     brechas_hibp = [evento_a_dict(f) for f in conn.execute(
         "SELECT * FROM eventos WHERE publicado=1 AND origen='hibp' ORDER BY fecha_deteccion DESC LIMIT 12"
     ).fetchall()]
-    total_hibp = conn.execute("SELECT COUNT(*) FROM eventos WHERE publicado=1 AND origen='hibp'").fetchone()[0]
+    timeline_brechas = [evento_a_dict(f) for f in conn.execute(
+        """SELECT * FROM eventos WHERE publicado=1 AND origen='hibp' AND cuentas_expuestas >= 1000000
+           ORDER BY cuentas_expuestas DESC LIMIT 10"""
+    ).fetchall()]
+    timeline_brechas.sort(key=lambda e: e["fecha_deteccion"], reverse=True)
+    hibp_stats = conn.execute(
+        "SELECT COUNT(*) c, COALESCE(SUM(cuentas_expuestas), 0) s FROM eventos WHERE publicado=1 AND origen='hibp'"
+    ).fetchone()
     return templates.TemplateResponse(request, "deepweb.html", {
-        "registros": registros, "grupos": grupos, "brechas_hibp": brechas_hibp, "total_hibp": total_hibp,
-        "q": q, "pais": pais, "grupo": grupo,
+        "registros": registros, "grupos": grupos, "brechas_hibp": brechas_hibp,
+        "timeline_brechas": timeline_brechas, "total_hibp": hibp_stats["c"],
+        "total_cuentas_hibp": hibp_stats["s"], "q": q, "pais": pais, "grupo": grupo,
         "barras_grupos_svg": graficos.barras_horizontales_svg([(g["grupo"], g["c"]) for g in grupos[:6]], "#7c3aed", "Grupos ransomware"),
         "barras_paises_svg": graficos.barras_horizontales_svg([(p["p"], p["c"]) for p in paises_top], "#0f766e", "Países más afectados"),
     })
+
+
+@app.get("/chistes", response_class=HTMLResponse)
+def pagina_chistes(request: Request, conn: sqlite3.Connection = Depends(get_conn)):
+    return templates.TemplateResponse(request, "chistes.html", {"chistes": chistes.listar_chistes(conn)})
+
+
+@app.get("/api/v1/chiste", tags=["Concientización"])
+def api_v1_chiste(excluir: int | None = None, conn: sqlite3.Connection = Depends(get_conn)):
+    """Devuelve un chiste de ciberseguridad aleatorio (renovado periódicamente por el agente dedicado)."""
+    return chistes.chiste_aleatorio(conn, excluir_id=excluir)
+
+
+@app.get("/api/v1/chistes", tags=["Concientización"])
+def api_v1_chistes(conn: sqlite3.Connection = Depends(get_conn)):
+    return {"total": len(chistes.listar_chistes(conn)), "chistes": chistes.listar_chistes(conn)}
 
 
 @app.get("/autoauditoria", response_class=HTMLResponse)

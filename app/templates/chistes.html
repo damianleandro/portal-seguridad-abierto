@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block titulo %}Pausa ciber · Humor en ciberseguridad · Seguridad Abierta{% endblock %}
+{% block contenido %}
+<div class="encabezado-flex">
+  <div>
+    <span class="kicker">APARTADO ESPECIAL · HUMOR BLANCO DE SEGURIDAD</span>
+    <h1>Pausa ciber</h1>
+    <p class="seccion__ayuda">Un respiro entre alertas críticas: humor cotidiano sobre contraseñas, backups, 2FA y phishing, renovado periódicamente por nuestro agente editorial.</p>
+  </div>
+  <button id="btn-chiste-azar" class="boton boton--secundario" type="button" data-chiste-id="0">Sorprendeme con uno</button>
+</div>
+
+<div id="chiste-destacado" class="aviso oculto" role="status" aria-live="polite"></div>
+
+<div class="grilla grilla--dos">
+  {% for c in chistes %}
+  <article class="tarjeta tarjeta--chiste">
+    <p class="tarjeta__meta"><span class="chip">#{{ c.tema }}</span></p>
+    <p class="chiste-texto">{{ c.texto }}</p>
+  </article>
+  {% endfor %}
+</div>
+{% endblock %}
