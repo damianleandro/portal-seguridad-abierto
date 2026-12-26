@@ -20,12 +20,12 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
-from . import analisis, autoauditoria, config, correo, db, graficos, stix, verificadores
+from . import analisis, autoauditoria, config, correo, db, graficos, repos_sync, stix, verificadores
 from .clasificacion import (
     CATEGORIAS, CATEGORIAS_POR_CLAVE, ETIQUETAS_NIVEL, NIVELES,
-    PAISES_CATALOGO, PAISES_HISPANO_EVENTOS, PAISES_POR_CODIGO, calcular_nivel,
+    PAISES_CATALOGO, PAISES_LATAM, PAISES_POR_CODIGO, calcular_nivel,
 )
-from .ecosistema import ECOSISTEMA, TOP_10_REPOS
+from .ecosistema import ECOSISTEMA, NUEVAS_10_REPOS, TOP_10_REPOS
 from .fichas import url_segura
 from .fuentes import FUENTES_PRIMARIAS
 from .ingesta import actualizar_feeds, ahora_iso
@@ -35,7 +35,6 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 APP_DIR = config.BASE_DIR / "app"
 POR_PAGINA = 25
 CVE_RE = re.compile(r"^CVE-\d{4}-\d{4,}$")
-PAISES_HISPANO = ("ES", "AR", "MX", "CO", "CL", "PE", "UY", "EC", "VE", "CR", "PA", "DO", "GT", "PY", "BO")
 
 
 @asynccontextmanager
@@ -185,9 +184,9 @@ def buscar_eventos(conn: sqlite3.Connection, *, q: str = "", nivel: str = "", ca
         where.append("origen = ?")
         params.append(origen)
     pais_u = (pais or "").strip().upper()
-    if pais_u == "HISPANO":
-        where.append(f"pais IN ({','.join('?' * len(PAISES_HISPANO_EVENTOS))})")
-        params.extend(PAISES_HISPANO_EVENTOS)
+    if pais_u == "LATAM":
+        where.append(f"pais IN ({','.join('?' * len(PAISES_LATAM))})")
+        params.extend(PAISES_LATAM)
     elif pais_u in PAISES_POR_CODIGO:
         where.append("pais = ?")
         params.append(pais_u)
@@ -288,10 +287,10 @@ def monitor_deepweb(request: Request, q: str = Query("", max_length=100), pais: 
     if q.strip():
         where.append("(victima LIKE ? OR COALESCE(dominio,'') LIKE ? OR COALESCE(sector,'') LIKE ? OR grupo LIKE ?)")
         params += [f"%{q.strip()}%"] * 4
-    if pais == "HISPANO":
-        placeholders = ",".join("?" * len(PAISES_HISPANO))
+    if pais == "LATAM":
+        placeholders = ",".join("?" * len(PAISES_LATAM))
         where.append(f"pais IN ({placeholders})")
-        params.extend(PAISES_HISPANO)
+        params.extend(PAISES_LATAM)
     elif pais:
         where.append("pais = ?")
         params.append(pais.upper())
@@ -362,13 +361,26 @@ def pagina_verificacion(request: Request):
 
 
 @app.get("/herramientas", response_class=HTMLResponse)
-def pagina_herramientas(request: Request):
-    return templates.TemplateResponse(request, "herramientas.html", {"top10": TOP_10_REPOS, "ecosistema": ECOSISTEMA})
+def pagina_herramientas(request: Request, conn: sqlite3.Connection = Depends(get_conn)):
+    mapa, ultima = repos_sync.mapa_repos_db(conn)
+    return templates.TemplateResponse(request, "herramientas.html", {
+        "top10": repos_sync.enriquecer_lista(TOP_10_REPOS, mapa),
+        "nuevas10": repos_sync.enriquecer_lista(NUEVAS_10_REPOS, mapa),
+        "ecosistema": ECOSISTEMA,
+        "ultima_sync_gh": ultima,
+    })
 
 
 @app.get("/ecosistema", response_class=HTMLResponse)
-def pagina_ecosistema(request: Request):
-    return templates.TemplateResponse(request, "ecosistema.html", {"top10": TOP_10_REPOS, "ecosistema": ECOSISTEMA})
+def pagina_ecosistema(request: Request, conn: sqlite3.Connection = Depends(get_conn)):
+    mapa, ultima = repos_sync.mapa_repos_db(conn)
+    eco_live = [{"categoria": b["categoria"], "repos": repos_sync.enriquecer_lista(b["repos"], mapa)} for b in ECOSISTEMA]
+    return templates.TemplateResponse(request, "ecosistema.html", {
+        "top10": repos_sync.enriquecer_lista(TOP_10_REPOS, mapa),
+        "nuevas10": repos_sync.enriquecer_lista(NUEVAS_10_REPOS, mapa),
+        "ecosistema": eco_live,
+        "ultima_sync_gh": ultima,
+    })
 
 
 @app.get("/fuentes", response_class=HTMLResponse)
@@ -419,9 +431,9 @@ def api_v1_deepweb(q: str = Query("", max_length=100), pais: str = "", grupo: st
     if q.strip():
         where.append("(victima LIKE ? OR COALESCE(dominio,'') LIKE ? OR COALESCE(sector,'') LIKE ? OR grupo LIKE ?)")
         params += [f"%{q.strip()}%"] * 4
-    if pais == "HISPANO":
-        where.append(f"pais IN ({','.join('?' * len(PAISES_HISPANO))})")
-        params.extend(PAISES_HISPANO)
+    if pais.upper() == "LATAM":
+        where.append(f"pais IN ({','.join('?' * len(PAISES_LATAM))})")
+        params.extend(PAISES_LATAM)
     elif pais:
         where.append("pais = ?")
         params.append(pais.upper())
@@ -437,7 +449,24 @@ def api_v1_deepweb(q: str = Query("", max_length=100), pais: str = "", grupo: st
 
 @app.get("/api/v1/fuentes", tags=["Sistema"])
 def api_v1_fuentes():
-    return {"fuentes_primarias": FUENTES_PRIMARIAS, "top_10_github": TOP_10_REPOS, "ecosistema_github": ECOSISTEMA}
+    return {
+        "fuentes_primarias": FUENTES_PRIMARIAS,
+        "top_10_github": TOP_10_REPOS,
+        "nuevas_10_github": NUEVAS_10_REPOS,
+        "ecosistema_github": ECOSISTEMA,
+    }
+
+
+@app.get("/api/v1/repos", tags=["Sistema"])
+def api_v1_repos(conn: sqlite3.Connection = Depends(get_conn)):
+    """Devuelve todos los repositorios del portal con sus métricas sincronizadas desde GitHub."""
+    mapa, ultima = repos_sync.mapa_repos_db(conn)
+    return {
+        "ultima_sincronizacion": ultima,
+        "top_10": repos_sync.enriquecer_lista(TOP_10_REPOS, mapa),
+        "nuevas_10": repos_sync.enriquecer_lista(NUEVAS_10_REPOS, mapa),
+        "complementarios": [{"categoria": b["categoria"], "repos": repos_sync.enriquecer_lista(b["repos"], mapa)} for b in ECOSISTEMA],
+    }
 
 
 @app.get("/api/v1/stix", tags=["Inteligencia CTI"])

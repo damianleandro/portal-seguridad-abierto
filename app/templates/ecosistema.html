@@ -22,6 +22,7 @@
 
 <section class="panel">
   <h2>Top 10 ordenado por función práctica</h2>
+  <p class="meta">Última sincronización automática con GitHub API: {{ ultima_sync_gh|fecha if ultima_sync_gh else "pendiente" }} · <a href="/api/v1/repos">API JSON (/api/v1/repos)</a></p>
   <div class="tabla-scroll">
   <table class="tabla">
     <thead>
@@ -40,7 +41,42 @@
         <td><strong>{{ r.orden }}</strong></td>
         <td class="mono">
           <a href="{{ r.url }}" rel="noopener noreferrer">{{ r.nombre }}</a><br>
-          <span class="meta">{{ r.licencia }}</span>
+          <span class="meta">{{ r.licencia }}{% if r.ultimo_push %} · Push {{ r.ultimo_push|fecha }}{% endif %}</span>
+          {% if r.activo %}<br><span class="chip chip--alerta">Herramienta activa · Solo autorizado</span>{% endif %}
+        </td>
+        <td><strong>{{ r.funcion }}</strong></td>
+        <td>{{ r.estrellas }}<br><span class="meta">{{ r.stack }}</span></td>
+        <td><span class="chip chip--ok">{{ r.estado }}</span></td>
+        <td>{{ r.como_aplicarlo }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="panel">
+  <span class="kicker">EXPANSIÓN RECOMENDADA · #11 A #20</span>
+  <h2>10 nuevas incorporaciones verificadas (Cloud, SBOM, DAST, SIEM y DFIR)</h2>
+  <div class="tabla-scroll">
+  <table class="tabla">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Repositorio</th>
+        <th>Función principal</th>
+        <th>Tracción / Stack</th>
+        <th>Integración en el portal</th>
+        <th>Cómo aplicarlo</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for r in nuevas10 %}
+      <tr>
+        <td><strong>{{ r.orden }}</strong></td>
+        <td class="mono">
+          <a href="{{ r.url }}" rel="noopener noreferrer">{{ r.nombre }}</a><br>
+          <span class="meta">{{ r.licencia }}{% if r.ultimo_push %} · Push {{ r.ultimo_push|fecha }}{% endif %}</span>
           {% if r.activo %}<br><span class="chip chip--alerta">Herramienta activa · Solo autorizado</span>{% endif %}
         </td>
         <td><strong>{{ r.funcion }}</strong></td>

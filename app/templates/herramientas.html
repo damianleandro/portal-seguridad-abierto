@@ -19,6 +19,7 @@
   <button type="button" class="tab" role="tab" aria-selected="false" data-tab-grupo="tools" data-tab-destino="tool-ia">Auditoría IA y Staging</button>
   <button type="button" class="tab" role="tab" aria-selected="false" data-tab-grupo="tools" data-tab-destino="tool-sca">SCA, Secretos y DefectDojo</button>
   <button type="button" class="tab" role="tab" aria-selected="false" data-tab-grupo="tools" data-tab-destino="tool-cti">CTI, Deep Web y Blue Team</button>
+  <button type="button" class="tab" role="tab" aria-selected="false" data-tab-grupo="tools" data-tab-destino="tool-nuevas">Nuevas 10 (Cloud, SBOM, DFIR)</button>
 </div>
 
 <!-- TAB 1: ARTEX -->
@@ -160,6 +161,30 @@
         <p class="tarjeta__resumen">Defensa Blue Team contra ingeniería inversa por agentes IA (JS/TS, Electron, WASM, Python, SQLite, Android DEX y modelos locales).</p>
         <p class="tarjeta__datos"><a href="/verificacion">Evaluar endurecimiento Blue Team →</a></p>
       </article>
+    </div>
+  </div>
+</section>
+
+<!-- TAB 5: NUEVAS 10 (#11-#20) -->
+<section id="tool-nuevas" class="tab-panel oculto" data-tab-panel="tools">
+  <div class="bloque-seccion bloque-seccion--azul">
+    <span class="kicker">NUEVAS 10 INCORPORACIONES (#11–#20) · SINCRONIZADAS CON GITHUB</span>
+    <h2>Cloud (CSPM/IaC), SBOM, DAST, SIEM, Runtime y DFIR</h2>
+    <p class="meta">Última sincronización GitHub: {{ ultima_sync_gh|fecha if ultima_sync_gh else "pendiente" }} · <a href="/api/v1/repos">Ver JSON en vivo</a></p>
+    <div class="grilla grilla--dos">
+      {% for r in nuevas10 %}
+      <article class="tarjeta {% if r.activo %}tarjeta--actualizar_pronto{% else %}tarjeta--informativo{% endif %}">
+        <p class="tarjeta__meta">
+          <span class="chip">{{ r.estrellas }}</span>
+          <span class="chip">{{ r.licencia }}</span>
+          {% if r.ultimo_push %}<span>Push {{ r.ultimo_push|fecha }}</span>{% endif %}
+          {% if r.activo %}<span class="chip chip--alerta">Solo autorizado</span>{% endif %}
+        </p>
+        <h3 class="tarjeta__titulo"><a href="{{ r.url }}" rel="noopener noreferrer">#{{ r.orden }} {{ r.nombre }}</a></h3>
+        <p class="tarjeta__resumen"><strong>{{ r.funcion }}:</strong> {{ r.como_aplicarlo }}</p>
+        <p class="tarjeta__datos"><span class="chip chip--ok">{{ r.estado }}</span></p>
+      </article>
+      {% endfor %}
     </div>
   </div>
 </section>

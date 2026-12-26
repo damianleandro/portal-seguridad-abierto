@@ -32,13 +32,14 @@
     <label>Región / País
       <select name="pais">
         <option value="">Todos</option>
-        <option value="HISPANO" {% if pais == 'HISPANO' %}selected{% endif %}>España y LATAM</option>
-        <option value="ES" {% if pais == 'ES' %}selected{% endif %}>España (ES)</option>
-        <option value="AR" {% if pais == 'AR' %}selected{% endif %}>Argentina (AR)</option>
-        <option value="MX" {% if pais == 'MX' %}selected{% endif %}>México (MX)</option>
-        <option value="CO" {% if pais == 'CO' %}selected{% endif %}>Colombia (CO)</option>
-        <option value="CL" {% if pais == 'CL' %}selected{% endif %}>Chile (CL)</option>
-        <option value="US" {% if pais == 'US' %}selected{% endif %}>Estados Unidos (US)</option>
+        <option value="ES" {% if pais == 'ES' %}selected{% endif %}>🇪🇸 España (ES)</option>
+        <option value="LATAM" {% if pais == 'LATAM' %}selected{% endif %}>🌎 LATAM (todos)</option>
+        <option value="AR" {% if pais == 'AR' %}selected{% endif %}>🇦🇷 Argentina (AR)</option>
+        <option value="MX" {% if pais == 'MX' %}selected{% endif %}>🇲🇽 México (MX)</option>
+        <option value="CO" {% if pais == 'CO' %}selected{% endif %}>🇨🇴 Colombia (CO)</option>
+        <option value="CL" {% if pais == 'CL' %}selected{% endif %}>🇨🇱 Chile (CL)</option>
+        <option value="BR" {% if pais == 'BR' %}selected{% endif %}>🇧🇷 Brasil (BR)</option>
+        <option value="US" {% if pais == 'US' %}selected{% endif %}>🇺🇸 Estados Unidos (US)</option>
       </select>
     </label>
     <label>Grupo

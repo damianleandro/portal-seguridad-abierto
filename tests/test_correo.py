@@ -55,13 +55,35 @@ def test_deteccion_y_filtro_por_pais(app_client):
             {"Name": "SitioES", "Title": "Sitio España", "Domain": "sitio.es", "BreachDate": "2026-12-20",
              "PwnCount": 10000, "DataClasses": ["Email addresses"], "IsVerified": True,
              "IsFabricated": False, "IsSpamList": False, "IsRetired": False},
-            {"Name": "SitioFR", "Title": "Sitio Francia", "Domain": "sitio.fr", "BreachDate": "2026-12-20",
+            {"Name": "SitioAR", "Title": "Sitio Argentina", "Domain": "sitio.ar", "BreachDate": "2026-12-20",
              "PwnCount": 10000, "DataClasses": ["Email addresses"], "IsVerified": True,
              "IsFabricated": False, "IsSpamList": False, "IsRetired": False},
         ])
     es = app_client.get("/api/alertas?pais=ES").json()
     assert es["total"] == 1 and es["alertas"][0]["pais"] == "ES"
-    hisp = app_client.get("/api/alertas?pais=HISPANO").json()
-    assert hisp["total"] == 1
-    assert app_client.get("/alertas?pais=ES").status_code == 200
+    latam = app_client.get("/api/alertas?pais=LATAM").json()
+    assert latam["total"] == 1 and latam["alertas"][0]["pais"] == "AR"
+    assert app_client.get("/alertas?pais=LATAM").status_code == 200
+
+
+def test_sync_repos_github(app_client):
+    import httpx
+    from app import db, repos_sync
+
+    def fake_gh(req: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={
+            "stargazers_count": 53000, "forks_count": 19100,
+            "license": {"spdx_id": "AGPL-3.0"}, "pushed_at": "2026-12-26T10:00:00Z",
+            "description": "ARTEX",
+        })
+
+    c = httpx.Client(transport=httpx.MockTransport(fake_gh))
+    with db.sesion() as conn:
+        r = repos_sync.sincronizar_repos_github(conn, client=c, repos=["BaaRai/ARTEX"])
+        assert r["actualizados"] == 1
+    api = app_client.get("/api/v1/repos").json()
+    assert len(api["top_10"]) == 10 and len(api["nuevas_10"]) == 10
+    artex = next(x for x in api["top_10"] if x["nombre"] == "BaaRai/ARTEX")
+    assert artex["estrellas"] == "53.0k ★" and artex["ultimo_push"] == "2026-12-26"
+
 

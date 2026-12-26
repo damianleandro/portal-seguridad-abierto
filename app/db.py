@@ -100,6 +100,16 @@ CREATE TABLE IF NOT EXISTS ingestas (
     procesados    INTEGER NOT NULL DEFAULT 0,
     detalle       TEXT
 );
+
+CREATE TABLE IF NOT EXISTS repos_github (
+    full_name       TEXT PRIMARY KEY,
+    estrellas       INTEGER NOT NULL DEFAULT 0,
+    forks           INTEGER NOT NULL DEFAULT 0,
+    licencia        TEXT,
+    ultimo_push     TEXT,
+    descripcion     TEXT,
+    sincronizado_en TEXT NOT NULL
+);
 """
 
 

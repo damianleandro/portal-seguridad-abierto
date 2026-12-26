@@ -29,7 +29,6 @@
   <label>País / Región
     <select name="pais">
       <option value="">Todos</option>
-      <option value="HISPANO" {% if pais == 'HISPANO' %}selected{% endif %}>🇪🇸🌎 España y LATAM</option>
       {% for cod, nom in PAISES_CATALOGO %}<option value="{{ cod }}" {% if cod == pais %}selected{% endif %}>{{ nom }}</option>{% endfor %}
     </select>
   </label>

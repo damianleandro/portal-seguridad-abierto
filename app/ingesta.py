@@ -361,6 +361,14 @@ def actualizar_feeds(conn: sqlite3.Connection, client: httpx.Client | None = Non
                 log.warning("Ransomware.live no disponible: %s", exc)
                 partes.append("Ransomware.live omitido")
 
+            try:
+                from . import repos_sync
+                r_gh = repos_sync.sincronizar_repos_github(conn)
+                partes.append(f"GitHub ({r_gh['actualizados']}/{r_gh['total']} repos)")
+            except Exception as exc:
+                log.warning("Sincronización GitHub omitida: %s", exc)
+                partes.append("GitHub omitido")
+
         detalle = " · ".join(partes)
         conn.execute("UPDATE ingestas SET finalizado_en=?, ok=1, procesados=?, detalle=? WHERE id=?",
                      (ahora_iso(), total, detalle, ingesta_id))

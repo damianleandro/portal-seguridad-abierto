@@ -113,7 +113,9 @@ PAISES_CATALOGO: tuple[tuple[str, str], ...] = (
 )
 
 PAISES_POR_CODIGO: dict[str, str] = dict(PAISES_CATALOGO)
-PAISES_HISPANO_EVENTOS: tuple[str, ...] = ("ES", "AR", "MX", "CO", "CL", "PE", "UY", "LATAM")
+PAISES_LATAM: tuple[str, ...] = (
+    "AR", "MX", "CO", "CL", "PE", "UY", "BR", "EC", "VE", "CR", "PA", "DO", "GT", "PY", "BO", "LATAM",
+)
 
 _TLD_PAIS: dict[str, str] = {
     ".es": "ES", ".ar": "AR", ".mx": "MX", ".co": "CO", ".cl": "CL", ".pe": "PE", ".uy": "UY",
